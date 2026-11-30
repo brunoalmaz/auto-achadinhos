@@ -41,6 +41,8 @@ jobs:
           PANEL_TOKEN: ${{ secrets.PANEL_TOKEN }}
           PANEL_SENHA: ${{ secrets.PANEL_SENHA }}
           PANEL_REPO: ${{ vars.PANEL_REPO }}
+          GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
+          GOOGLE_CSE_CX: ${{ secrets.GOOGLE_CSE_CX }}
 
       - name: Salvar sessão do WhatsApp
         if: always() && hashFiles('auth/creds.json') != ''
