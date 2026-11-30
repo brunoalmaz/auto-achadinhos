@@ -7,6 +7,10 @@ on:
         description: 'Link do canal'
         type: string
         required: false
+      linhas:
+        description: 'Linhas da aba Ofertas (ex: 206,226)'
+        type: string
+        required: false
       fonte:
         description: 'cupons ou ofertas'
         type: string
@@ -38,6 +42,9 @@ jobs:
         env:
           DESTINO: ${{ inputs.destino }}
           FONTE: ${{ inputs.fonte }}
+          LINHAS: ${{ inputs.linhas }}
+          GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
+          GOOGLE_CSE_CX: ${{ secrets.GOOGLE_CSE_CX }}
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           PLANILHA_ID: ${{ secrets.PLANILHA_ID }}
       - name: Salvar sessão do WhatsApp
