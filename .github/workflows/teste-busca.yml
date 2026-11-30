@@ -1,0 +1,26 @@
+name: Teste busca de foto
+
+on:
+  workflow_dispatch:
+    inputs:
+      nomes:
+        description: 'Produtos separados por |'
+        type: string
+        default: 'Dune: Awakening PlayStation 5|Samsung Galaxy A37 5G 128GB'
+
+jobs:
+  busca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --omit=dev --no-audit --no-fund
+      - name: Buscar
+        run: node src/testeBusca.js
+        env:
+          NOMES: ${{ inputs.nomes }}
+          GOOGLE_CSE_KEY: ${{ secrets.GOOGLE_CSE_KEY }}
+          GOOGLE_CSE_CX: ${{ secrets.GOOGLE_CSE_CX }}
