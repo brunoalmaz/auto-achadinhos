@@ -61,7 +61,9 @@ export async function importarAchadinhos(sock, planilha, dados, { limite = 40, p
       const msg = proto.Message.decode(pt.content);
       const texto = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || '';
       const o = interpretar(texto);
-      if (!o?.produto || !o.link || !o.por || !TEMAS.test(`${o.produto} ${texto}`)) continue;
+      if (o?.produto) o.produto = o.produto.replace(/^\s*[\w\sÀ-ú]*\]\s*/, '').replace(/\s*via (Mercado Livre|Amazon|Shopee|AliExpress|KaBuM)\S*\s*$/i, '').trim();
+      if (!o?.produto || !o.link || !o.por || !TEMAS.test(o.produto)) continue;
+      if (/liberado cupom|fa[çc]a parte|come[çc]ou a|grupo/i.test(o.produto)) continue;
       const chave = o.link.toLowerCase(), chaveP = o.produto.toLowerCase();
       if (ja.has(chave) || ja.has(chaveP)) continue;
       ja.add(chave); ja.add(chaveP);
@@ -79,8 +81,11 @@ export async function importarAchadinhos(sock, planilha, dados, { limite = 40, p
     if (!ok) l[14] = 'ATENÇÃO: SEM FOTO';
   }
   if (novas.length) {
-    await planilha.sheets.spreadsheets.values.append({
-      spreadsheetId: planilha.id, range: 'Ofertas!A:Q', valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS',
+    // grava logo abaixo da última oferta (o append jogava pro fim da aba por causa das caixas de seleção)
+    const colC = await planilha.sheets.spreadsheets.values.get({ spreadsheetId: planilha.id, range: 'Ofertas!C:C' });
+    const ini = (colC.data.values || []).length + 1;
+    await planilha.sheets.spreadsheets.values.update({
+      spreadsheetId: planilha.id, range: `Ofertas!A${ini}:Q${ini + novas.length - 1}`, valueInputOption: 'RAW',
       requestBody: { values: novas },
     });
   }

@@ -319,6 +319,14 @@ async function modoGrupos(planilha, dados) {
 }
 
 // Envia uma enquete para os destinos ativos usando uma conexão já aberta; marca na planilha.
+// 7h: confere preços e busca os achadinhos do dia antes de começar os envios.
+async function modoPreparar(planilha, dados) {
+  try { await conferirPrecosDoDia(planilha, dados); } catch (e) { console.log(`⚠️ preços: ${e.message}`); }
+  const { sock } = await conectar();
+  try { await achadinhosDoDia(sock, planilha, dados); } catch (e) { console.log(`⚠️ achadinhos: ${e.message}`); }
+  finally { await desconectar(sock); }
+}
+
 /** Uma vez por dia (1ª rodada): confere "De" x "Por" de todas as ofertas e ajusta +15% onde precisar. */
 async function conferirPrecosDoDia(planilha, dados) {
   const marca = 'CONFERIR PRECOS';
@@ -452,6 +460,7 @@ async function main() {
   console.log(`Achadinhos bot | modo=${MODO}${FORCAR ? ' forçado' : ''}${DRY_RUN ? ' teste' : ''} | ${agora.dataHoraTexto} (${agora.diaSemana})`);
   if (MODO === 'login') await modoLogin(planilha, dados, agora);
   else if (MODO === 'grupos') await modoGrupos(planilha, dados);
+  else if (MODO === 'preparar') await modoPreparar(planilha, dados);
   else if (MODO === 'enquete') await modoEnquete(planilha, dados);
   else if (MODO === 'editar-enquete') await modoEditarEnquete(planilha, dados);
   else await modoEnvio(planilha, dados, agora);
