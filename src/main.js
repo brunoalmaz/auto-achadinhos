@@ -6,10 +6,10 @@
 import qrcodeTerminal from 'qrcode-terminal';
 import QRCode from 'qrcode';
 import { criarAuth, Planilha } from './planilha.js';
-import { agoraSP, esperar, aleatorioEntre, lerDataBR, ajustarDe } from './util.js';
+import { agoraSP, esperar, aleatorioEntre, lerDataBR, ajustarDe, valorBR, formatarBR } from './util.js';
 import { enviadasUltimaHora, enviadasHoje, quantidadeDaRodada, escolherOfertas, resolverDestinos, filaNovas, repostaveis } from './selecao.js';
 import { montarMensagem, sortearModelo } from './mensagem.js';
-import { gerarArte, fotoBoa } from './arte.js';
+import { gerarArte, fotoBoa, precoNaLoja } from './arte.js';
 import { importarAchadinhos } from './importarCupons.js';
 import { conectar, desconectar, localizarGrupos, lerCanais, enviarPost, enviarEnquete, SemSessaoError, DeslogadoError } from './whatsapp.js';
 import { publicarStatus } from './status.js';
@@ -208,6 +208,12 @@ async function modoEnvio(planilha, dados, agora) {
           await esperar(aleatorioEntre(30, 60) * 1000);
         }
       }
+      const aviso = DRY_RUN ? '' : await conferirNaLoja(oferta).catch(() => '');
+      if (aviso) {
+        console.log(`   ⚠️ Linha ${oferta.linha}: ${aviso} — não enviada`);
+        if (colunas.status) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: aviso }]);
+        continue;
+      }
       const ajuste = ajustarDe(oferta.precoDe, oferta.precoPor);
       if (ajuste) {
         // "De" vazio ou igual ao "Por": +15% pra oferta sair com desconto
@@ -327,6 +333,22 @@ async function modoPreparar(planilha, dados) {
   finally { await desconectar(sock); }
 }
 
+/**
+ * Confere a oferta na loja. Não muda preço sozinho: se algo mudou, marca ATENÇÃO pra uma pessoa olhar.
+ * Volta o texto do aviso, ou '' se está tudo certo (ou se a loja não deixou ler).
+ */
+async function conferirNaLoja(o) {
+  const loja = await precoNaLoja(o.link);
+  if (!loja) return '';
+  if (loja.esgotado) return 'ATENÇÃO: VERIFICAR OFERTA (esgotada/encerrada)';
+  if (o.cupom) return ''; // preço da página é sem cupom
+  const planilha = valorBR(o.precoPor);
+  if (planilha && loja.preco && Math.abs(loja.preco - planilha) / planilha > 0.02) {
+    return `ATENÇÃO: PREÇO MUDOU (loja ${formatarBR(loja.preco)})`;
+  }
+  return '';
+}
+
 /** Uma vez por dia (1ª rodada): confere "De" x "Por" de todas as ofertas e ajusta +15% onde precisar. */
 async function conferirPrecosDoDia(planilha, dados) {
   const marca = 'CONFERIR PRECOS';
@@ -341,8 +363,14 @@ async function conferirPrecosDoDia(planilha, dados) {
     if (colunas.precoDe) fix.push({ range: `Ofertas!${colunas.precoDe}${o.linha}`, valor: aj.de });
     if (colunas.desconto) fix.push({ range: `Ofertas!${colunas.desconto}${o.linha}`, valor: aj.desconto });
   }
+  // confere na loja as ofertas ativas na fila
+  let avisos = 0;
+  for (const o of dados.ofertas.filter((x) => x.ativo && (x.status === '' || x.status === 'FILA' || x.status === 'ENVIADO'))) {
+    const aviso = await conferirNaLoja(o).catch(() => '');
+    if (aviso && colunas.status) { fix.push({ range: `Ofertas!${colunas.status}${o.linha}`, valor: aviso }); o.status = aviso; avisos++; }
+  }
   if (fix.length) await planilha.escreverCelulas(fix);
-  const linha = [agoraSP().dataHoraSegTexto, '', marca, '', 'AJUSTE', `${fix.length / 2} oferta(s) ajustada(s)`];
+  const linha = [agoraSP().dataHoraSegTexto, '', marca, '', 'AJUSTE', `${(fix.length - avisos) / 2} ajuste(s) de "De", ${avisos} oferta(s) pra verificar`];
   await planilha.anexarLog([linha]);
   dados.log.push({ dataHora: linha[0], produto: marca, resultado: 'AJUSTE' });
   console.log(`💲 Conferência de preços: ${fix.length / 2} ajustada(s).`);

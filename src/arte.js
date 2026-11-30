@@ -130,3 +130,24 @@ export function pareceChamada(nome) {
   const letras = String(nome || '').replace(/[^A-Za-zÀ-ú]/g, '');
   return letras.length > 6 && letras.replace(/[^A-ZÀ-Ý]/g, '').length / letras.length > 0.7;
 }
+
+/**
+ * Lê preço e disponibilidade na página da loja.
+ * Volta { preco, esgotado } ou null se a loja bloqueou / não deu pra ler.
+ */
+export async function precoNaLoja(link) {
+  if (!link) return null;
+  try {
+    const r = await fetch(link, { redirect: 'follow', headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' } });
+    if (r.status === 404 || r.status === 410) return { preco: 0, esgotado: true };
+    const html = await r.text();
+    if (/captcha|robot check|api-services-support@amazon/i.test(html)) return null;
+    const esgotado = /schema\.org\/(OutOfStock|SoldOut|Discontinued)|publica[çc][aã]o pausada|produto indispon[ií]vel|n[aã]o dispon[ií]vel no momento|esgotado/i.test(html);
+    const num = (v) => Number(String(v).replace(',', '.')) || 0;
+    const preco = num(html.match(/itemprop="price"\s+content="(\d+(?:\.\d+)?)"/)?.[1] || 0)
+      || num(html.match(/"priceAmount"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
+      || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?/)?.[1] || 0);
+    if (!preco && !esgotado) return null;
+    return { preco, esgotado };
+  } catch { return null; }
+}
