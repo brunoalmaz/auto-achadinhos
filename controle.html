@@ -246,7 +246,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--pink)}
     if (qr && $('qrImg').src !== s.qr) $('qrImg').src = s.qr;
 
     const env = s.ultimos_envios || [];
-    $('tbEnvios').innerHTML = env.length ? env.map((e) => `<tr><td class="q">${esc(String(e.dataHora).slice(0, 16))}</td><td class="p" title="${esc(e.produto)}">${esc(e.produto)}</td><td class="q">${esc(e.destino)}</td><td class="q"><span class="tag ${e.resultado === 'ERRO' ? 'bad' : e.resultado === 'ENQUETE' ? 'pk' : 'ok'}">${e.resultado === 'ENQUETE' ? 'enquete' : e.resultado === 'OK' ? 'ok' : 'erro'}</span></td></tr>`).join('')
+    $('tbEnvios').innerHTML = env.length ? env.map((e) => `<tr><td class="q">${esc(String(e.dataHora).slice(0, 16))}</td><td class="p" title="${esc(e.produto)}">${esc(e.produto)}</td><td class="q">${esc(e.destino)}</td><td class="q"><span class="tag ${e.resultado === 'ERRO' ? 'bad' : e.resultado === 'OK' ? 'ok' : 'pk'}">${({ OK: 'ok', ERRO: 'erro', ENQUETE: 'enquete', CUPOM: 'cupom', AJUSTE: 'preços', IMPORTADO: 'importado' })[e.resultado] || String(e.resultado || '').toLowerCase()}</span></td></tr>`).join('')
       : '<tr><td class="vazio">Nenhum envio</td></tr>';
 
     const gr = (s.grupos || []).filter((g) => g.ativo);
