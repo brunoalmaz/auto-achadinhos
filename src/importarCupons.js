@@ -33,8 +33,11 @@ export async function importarCupons(sock, planilha, dados, { links, limite = 5,
   }
   const novas = achadas.sort((a, b) => b.t - a.t).slice(0, limite).map((a) => a.linha);
   if (novas.length) {
-    await planilha.sheets.spreadsheets.values.append({
-      spreadsheetId: planilha.id, range: "'Hora do Cupom'!A:L", valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS',
+    // grava logo abaixo da última linha preenchida na coluna A (o append caía na coluna J por causa das caixas de seleção)
+    const colA = await planilha.sheets.spreadsheets.values.get({ spreadsheetId: planilha.id, range: "'Hora do Cupom'!A:A" });
+    const ini = (colA.data.values || []).length + 1;
+    await planilha.sheets.spreadsheets.values.update({
+      spreadsheetId: planilha.id, range: `'Hora do Cupom'!A${ini}:L${ini + novas.length - 1}`, valueInputOption: 'RAW',
       requestBody: { values: novas },
     });
   }

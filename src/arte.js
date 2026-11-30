@@ -90,14 +90,18 @@ export async function buscarFotoNaRede(nome) {
   try {
     const r = await fetch(`https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(q)}&limit=5`, { headers: { 'User-Agent': UA } });
     if (r.ok) for (const it of (await r.json()).results || []) if (it.thumbnail_id) candidatas.push(`https://http2.mlstatic.com/D_NQ_NP_${it.thumbnail_id}-O.webp`);
-  } catch { /* ML bloqueou */ }
+    else console.log(`   (busca ML: ${r.status})`);
+  } catch (e) { console.log(`   (busca ML: ${e.message})`); }
   const { GOOGLE_CSE_KEY: key, GOOGLE_CSE_CX: cx } = process.env;
   if (key && cx) {
     try {
       const r = await fetch(`https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&searchType=image&num=6&imgSize=large&q=${encodeURIComponent(q)}`);
-      if (r.ok) for (const it of (await r.json()).items || []) candidatas.push(it.link);
-    } catch { /* sem google */ }
-  }
+      const j = await r.json();
+      if (r.ok) for (const it of j.items || []) candidatas.push(it.link);
+      else console.log(`   (busca Google: ${r.status} ${j.error?.message || ''})`.slice(0, 200));
+    } catch (e) { console.log(`   (busca Google: ${e.message})`); }
+  } else console.log('   (busca Google: sem chave)');
+  console.log(`   (candidatas: ${candidatas.length})`);
   for (const url of candidatas) {
     const f = await baixar(url);
     if (f && await fundoBranco(f).catch(() => false)) return f;
