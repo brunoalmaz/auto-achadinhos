@@ -89,13 +89,13 @@ export async function buscarFotoNaRede(nome) {
   const candidatas = [];
   try {
     const r = await fetch(`https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(q)}&limit=5`, { headers: { 'User-Agent': UA } });
-    if (r.ok) for (const it of (await r.json()).results || []) if (it.thumbnail_id) candidatas.push(`https://http2.mlstatic.com/D_NQ_NP_${it.thumbnail_id}-O.webp`);
+    if (r.ok) { const res = (await r.json()).results || []; console.log(`   (busca ML: ${res.length} resultado(s))`); for (const it of res) if (it.thumbnail_id) candidatas.push(`https://http2.mlstatic.com/D_NQ_NP_${it.thumbnail_id}-O.webp`); }
     else console.log(`   (busca ML: ${r.status})`);
   } catch (e) { console.log(`   (busca ML: ${e.message})`); }
   const { GOOGLE_CSE_KEY: key, GOOGLE_CSE_CX: cx } = process.env;
   if (key && cx) {
     try {
-      const r = await fetch(`https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&searchType=image&num=6&imgSize=large&q=${encodeURIComponent(q)}`);
+      const r = await fetch(`https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&searchType=image&num=6&q=${encodeURIComponent(q)}`);
       const j = await r.json();
       if (r.ok) for (const it of j.items || []) candidatas.push(it.link);
       else console.log(`   (busca Google: ${r.status} ${j.error?.message || ''})`.slice(0, 200));
