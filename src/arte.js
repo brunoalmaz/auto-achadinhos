@@ -68,3 +68,65 @@ export async function fundoBranco(foto) {
   }
   return brancos / total > 0.92;
 }
+
+async function baixar(url) {
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': UA } });
+    if (!r.ok || !/image/.test(r.headers.get('content-type') || '')) return null;
+    return Buffer.from(await r.arrayBuffer());
+  } catch { return null; }
+}
+
+/** Nome do produto limpo pra busca (tira chamadas, emojis, "+ Frete Grátis" etc.). */
+function termoBusca(nome) {
+  return String(nome || '').replace(/\(.*?\)|\+ ?frete gr[aá]tis|via \S+|[^\p{L}\p{N}\s".-]/giu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+}
+
+/** Procura foto de fundo branco na rede: 1º catálogo do Mercado Livre, 2º Google Imagens (se tiver chave). */
+export async function buscarFotoNaRede(nome) {
+  const q = termoBusca(nome);
+  if (!q) return null;
+  const candidatas = [];
+  try {
+    const r = await fetch(`https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(q)}&limit=5`, { headers: { 'User-Agent': UA } });
+    if (r.ok) for (const it of (await r.json()).results || []) if (it.thumbnail_id) candidatas.push(`https://http2.mlstatic.com/D_NQ_NP_${it.thumbnail_id}-O.webp`);
+  } catch { /* ML bloqueou */ }
+  const { GOOGLE_CSE_KEY: key, GOOGLE_CSE_CX: cx } = process.env;
+  if (key && cx) {
+    try {
+      const r = await fetch(`https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&searchType=image&num=6&imgSize=large&q=${encodeURIComponent(q)}`);
+      if (r.ok) for (const it of (await r.json()).items || []) candidatas.push(it.link);
+    } catch { /* sem google */ }
+  }
+  for (const url of candidatas) {
+    const f = await baixar(url);
+    if (f && await fundoBranco(f).catch(() => false)) return f;
+  }
+  return null;
+}
+
+/** Foto boa pra arte: loja primeiro, depois a rede. */
+export async function fotoBoa(link, nome) {
+  const f = await fotoDaLoja(link);
+  if (f && await fundoBranco(f).catch(() => false)) return f;
+  return buscarFotoNaRede(nome);
+}
+
+/** Nome real do produto na página da loja (pra trocar títulos tipo "IPHONE 15 VOLTOU NO PREÇINHO"). */
+export async function nomeNaLoja(link) {
+  try {
+    const r = await fetch(link, { redirect: 'follow', headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' } });
+    const html = await r.text();
+    const t = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)?.[1] || html.match(/id="productTitle"[^>]*>\s*([^<]+)/)?.[1] || html.match(/<title>([^<]+)<\/title>/i)?.[1];
+    if (!t) return null;
+    const limpo = t.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s*[|:-]\s*(Amazon\.com\.br|Mercado Livre|MercadoLivre|KaBuM!?|Shopee Brasil|AliExpress).*$/i, '').replace(/^Amazon\.com\.br\s*:\s*/i, '').trim();
+    if (limpo.length < 8 || /robot|captcha|p[aá]gina n[aã]o encontrada|sign in/i.test(limpo)) return null;
+    return limpo.slice(0, 160);
+  } catch { return null; }
+}
+
+/** Título com cara de chamada (quase tudo maiúsculo). */
+export function pareceChamada(nome) {
+  const letras = String(nome || '').replace(/[^A-Za-zÀ-ú]/g, '');
+  return letras.length > 6 && letras.replace(/[^A-ZÀ-Ý]/g, '').length / letras.length > 0.7;
+}

@@ -9,7 +9,7 @@ import { criarAuth, Planilha } from './planilha.js';
 import { agoraSP, esperar, aleatorioEntre, lerDataBR, ajustarDe } from './util.js';
 import { enviadasUltimaHora, enviadasHoje, quantidadeDaRodada, escolherOfertas, resolverDestinos, filaNovas, repostaveis } from './selecao.js';
 import { montarMensagem, sortearModelo } from './mensagem.js';
-import { gerarArte, fotoDaLoja, fundoBranco } from './arte.js';
+import { gerarArte, fotoBoa } from './arte.js';
 import { importarAchadinhos } from './importarCupons.js';
 import { conectar, desconectar, localizarGrupos, lerCanais, enviarPost, enviarEnquete, SemSessaoError, DeslogadoError } from './whatsapp.js';
 import { publicarStatus } from './status.js';
@@ -228,8 +228,8 @@ async function modoEnvio(planilha, dados, agora) {
       if (!imagem) {
         // sem imagem na planilha: cria a arte na hora, com o preço "Por" atual
         try {
-          const foto = await fotoDaLoja(oferta.link);
-          if (foto && await fundoBranco(foto)) { imagem = await gerarArte({ foto, preco: oferta.precoPor }); avisoImagem = 'arte criada automaticamente'; }
+          const foto = await fotoBoa(oferta.link, oferta.produto);
+          if (foto) { imagem = await gerarArte({ foto, preco: oferta.precoPor }); avisoImagem = 'arte criada automaticamente'; }
         } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
       }
       if (!imagem && !DRY_RUN) {
