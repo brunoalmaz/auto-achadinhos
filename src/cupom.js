@@ -95,7 +95,7 @@ export async function rodarHoraDoCupom(sock, planilha, dados) {
     const marcaImp = `IMPORTAR CUPOM ${h}`;
     if (minAgora < alvo || minAgora - alvo > 60) continue;
     if (dados.log.some((l) => l.produto === marcaImp && l.dataHora.startsWith(agora.hojeTexto))) continue;
-    const n = await importarCupons(sock, planilha, dados, { limite: dados.config.cupomQtd || 5 });
+    const n = await importarCupons(sock, planilha, dados, { limite: (dados.config.cupomQtd || 5) * 2 }); // traz o dobro pra você escolher
     const linha = [agoraSP().dataHoraSegTexto, '', marcaImp, '', 'CUPOM', `${n} importada(s)`];
     await planilha.anexarLog([linha]);
     dados.log.push({ dataHora: linha[0], produto: marcaImp, resultado: 'CUPOM', linha: 0 });

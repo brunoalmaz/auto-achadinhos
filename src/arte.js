@@ -110,10 +110,11 @@ export async function buscarFotoNaRede(nome) {
 }
 
 /** Foto boa pra arte: loja primeiro, depois a rede. */
-export async function fotoBoa(link, nome) {
+export async function fotoBoa(link) {
+  // busca na rede desligada (Google fechou a API, ML bloqueia); sem foto boa, a oferta fica em ATENÇÃO e é revisada a cada 2 dias.
   const f = await fotoDaLoja(link);
   if (f && await fundoBranco(f).catch(() => false)) return f;
-  return buscarFotoNaRede(nome);
+  return null;
 }
 
 /** Nome real do produto na página da loja (pra trocar títulos tipo "IPHONE 15 VOLTOU NO PREÇINHO"). */

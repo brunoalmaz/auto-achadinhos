@@ -9,7 +9,18 @@ import { fotoBoa, nomeNaLoja, pareceChamada } from './arte.js';
 
 function* nos(n) { if (!n || typeof n !== 'object') return; yield n; if (Array.isArray(n.content)) for (const c of n.content) yield* nos(c); }
 
-export async function importarCupons(sock, planilha, dados, { links, limite = 5, porCanal = 15 } = {}) {
+/** true se o link leva a um produto (não a perfil de loja, vitrine ou página de cupons). Na dúvida, aceita. */
+async function linkDeProduto(link) {
+  try {
+    const r = await fetch(link, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36' } });
+    const u = r.url || link;
+    if (/\/(social|perfil|loja|lojas|store|ofertas|cupons?|coupons?|promocoes|vitrine|search|busca)(\/|\?|$)|lista\.mercadolivre|shopee\.com\.br\/?(\?|$)|\/m\/|universal-link/i.test(u)
+      && !/MLB-?\d{6,}|\/p\/MLB|\/dp\/|\/gp\/product|-i\.\d+\.\d+|\/produto\//i.test(u)) return false;
+    return true;
+  } catch { return true; }
+}
+
+export async function importarCupons(sock, planilha, dados, { links, limite = 10, porCanal = 25 } = {}) {
   const codigos = [...String(links || dados.config.canaisCupom.join(' ')).matchAll(/channel\/([\w-]+)/g)].map((m) => m[1]);
   const ja = new Set((dados.cupons || []).map((c) => c.linkOriginal));
   const achadas = [];
@@ -25,6 +36,8 @@ export async function importarCupons(sock, planilha, dados, { links, limite = 5,
       const texto = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || '';
       const o = interpretar(texto);
       if (!o || !o.cupom || ja.has(o.link) || !TEMAS.test(`${o.produto} ${texto}`)) continue;
+      if (/^(acesse|aqui|link|resgate|clique|no link|na loja)$/i.test(o.cupom.trim())) continue;
+      if (!(await linkDeProduto(o.link))) continue; // link de perfil/loja/vitrine, sem produto
       ja.add(o.link);
       const t = Number(x.attrs?.t || 0) * 1000;
       const quando = t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }).replace(',', '') : agoraSP().dataHoraTexto;
