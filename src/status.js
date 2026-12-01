@@ -26,7 +26,15 @@ export function criptografar(objeto, senha) {
   };
 }
 
-export async function publicarStatus(status) {
+// Publicações em fila (uma por vez): QR e código chegam quase juntos e se atropelavam (HTTP 409).
+let fila = Promise.resolve();
+export function publicarStatus(status) {
+  const p = fila.then(() => publicarAgora(status));
+  fila = p.catch(() => {});
+  return p;
+}
+
+async function publicarAgora(status) {
   await writeFile('status.json', JSON.stringify(status, null, 2));
 
   const token = process.env.PANEL_TOKEN;
@@ -46,10 +54,11 @@ export async function publicarStatus(status) {
     'X-GitHub-Api-Version': '2022-11-28',
   };
   try {
-    let sha;
-    const atual = await fetch(url, { headers });
-    if (atual.ok) sha = (await atual.json()).sha;
-    const r = await fetch(url, {
+    for (let tentativa = 1; tentativa <= 4; tentativa++) {
+      let sha;
+      const atual = await fetch(url, { headers });
+      if (atual.ok) sha = (await atual.json()).sha;
+      const r = await fetch(url, {
       method: 'PUT',
       headers,
       body: JSON.stringify({
@@ -57,8 +66,12 @@ export async function publicarStatus(status) {
         content: Buffer.from(json).toString('base64'),
         sha,
       }),
-    });
-    if (!r.ok) console.warn(`Aviso: não consegui publicar o status no painel (HTTP ${r.status}).`);
+      });
+      if (r.ok) return;
+      if ((r.status === 409 || r.status === 422) && tentativa < 4) { await new Promise((ok) => setTimeout(ok, 700 * tentativa)); continue; }
+      console.warn(`Aviso: não consegui publicar o status no painel (HTTP ${r.status}).`);
+      return;
+    }
   } catch (e) {
     console.warn('Aviso: falha ao publicar status no painel:', e.message);
   }
