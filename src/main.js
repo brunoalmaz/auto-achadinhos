@@ -76,15 +76,22 @@ async function modoLogin(planilha, dados, agora) {
     dados.config.canais = await planilha.adicionarCanal(canalNovo);
   }
   console.log('Gerando QR Code. No celular: WhatsApp > Aparelhos conectados > Conectar aparelho.\n');
+  let codigoPareamento = null; // código de 8 letras (conectar por número)
+  let ultimoQr = null;
   const { sock } = await conectar({
     modoLogin: true,
     timeoutMs: 5 * 60_000,
+    onCodigo: async (cod) => {
+      codigoPareamento = cod;
+      await publicarStatus(resumoStatus(dados, agora, { whatsapp: 'AGUARDANDO_QR', qr: ultimoQr, codigo: cod }));
+    },
     onQR: async (qr) => {
       qrcodeTerminal.generate(qr, { small: true });
       console.log('(o QR muda a cada ~20 segundos; também aparece no painel)\n');
       await publicarStatus(resumoStatus(dados, agora, {
         whatsapp: 'AGUARDANDO_QR',
-        qr: await QRCode.toDataURL(qr, { margin: 1, width: 320 }),
+        qr: (ultimoQr = await QRCode.toDataURL(qr, { margin: 1, width: 320 })),
+        codigo: codigoPareamento,
       }));
     },
   });
