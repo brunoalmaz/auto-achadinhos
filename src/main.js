@@ -222,6 +222,7 @@ async function modoEnvio(planilha, dados, agora) {
         const novo = formatarBR(loja.preco);
         console.log(`   💲 Linha ${oferta.linha}: preço atualizado ${oferta.precoPor} -> ${novo}`);
         oferta.precoPor = novo;
+        oferta.precoMudou = true; // a imagem da planilha tem o preço velho: gera arte nova
         if (colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
       }
       const ajuste = ajustarDe(oferta.precoDe, oferta.precoPor);
@@ -237,7 +238,7 @@ async function modoEnvio(planilha, dados, agora) {
       let imagem = null;
       let avisoImagem = '';
       try {
-        imagem = await planilha.baixarImagem(oferta.imagem);
+        if (!oferta.precoMudou) imagem = await planilha.baixarImagem(oferta.imagem);
       } catch (e) {
         avisoImagem = `sem imagem (${e.message}); enviado só texto`;
       }
