@@ -15,7 +15,10 @@ import { normalizar, esperar } from './util.js';
 
 // Desde 2026 o WhatsApp recusa conexões que se identificam como "WEB" (erro 405 antes do QR).
 // O bot passa a se apresentar como app de Mac.
-proto.ClientPayload.UserAgent.Platform.WEB = proto.ClientPayload.UserAgent.Platform.MACOS;
+// Para voltar a se apresentar como Mac, defina WA_COMO_MAC=1 no workflow.
+if (process.env.WA_COMO_MAC === '1') {
+  proto.ClientPayload.UserAgent.Platform.WEB = proto.ClientPayload.UserAgent.Platform.MACOS;
+}
 
 export class SemSessaoError extends Error {}
 export class DeslogadoError extends Error {}
@@ -57,7 +60,7 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodi
         version,
         auth: state,
         logger,
-        browser: Browsers.macOS('Achadinhos Bot'),
+        browser: process.env.WA_COMO_MAC === '1' ? Browsers.macOS('Desktop') : Browsers.ubuntu('Achadinhos Bot'),
         markOnlineOnConnect: false,
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
