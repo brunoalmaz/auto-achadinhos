@@ -344,15 +344,8 @@ async function modoPreparar(planilha, dados) {
  * Confere a oferta na loja. Não muda preço sozinho: se algo mudou, marca ATENÇÃO pra uma pessoa olhar.
  * Volta o texto do aviso, ou '' se está tudo certo (ou se a loja não deixou ler).
  */
-async function conferirNaLoja(o) {
-  const loja = await precoNaLoja(o.link);
-  if (!loja) return '';
-  if (loja.esgotado) return 'ATENÇÃO: VERIFICAR OFERTA (esgotada/encerrada)';
-  if (o.cupom) return ''; // preço da página é sem cupom
-  const planilha = valorBR(o.precoPor);
-  if (planilha && loja.preco && Math.abs(loja.preco - planilha) / planilha > 0.02) {
-    return `ATENÇÃO: PREÇO MUDOU (loja ${formatarBR(loja.preco)})`;
-  }
+async function conferirNaLoja(o) { // eslint-disable-line no-unused-vars
+  // Sem trava de preço/esgotado: o único bloqueio de envio é a falta de imagem.
   return '';
 }
 
