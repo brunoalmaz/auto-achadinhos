@@ -202,6 +202,7 @@ export function lerOfertas(linhas) {
     colunas: {
       status: col('status'),
       precoDe: col('precoDe'),
+      precoPor: col('precoPor'),
       desconto: col('desconto'),
       ultimoEnvio: col('ultimoEnvio'),
       qtdEnvios: col('qtdEnvios'),
