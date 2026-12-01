@@ -42,6 +42,10 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeou
   }
   const logger = pino({ level: process.env.LOG_WA || 'warn' });
 
+  // Conectar por código (em vez de QR): número do bot com DDI, só dígitos. Ex.: 5511999998888
+  const numeroCodigo = String(process.env.NUMERO_PAREAMENTO || '').replace(/\D/g, '');
+  let pediuCodigo = false;
+
   return new Promise((resolve, reject) => {
     let tentativas = 0;
     let terminou = false;
@@ -65,6 +69,22 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeou
           if (!modoLogin) {
             sock.end(undefined);
             fim(reject, new SemSessaoError('WhatsApp sem sessão: rode o workflow "Conectar WhatsApp" e leia o QR Code.'));
+            return;
+          }
+          if (numeroCodigo && !state.creds.registered) {
+            if (!pediuCodigo) {
+              pediuCodigo = true;
+              sock.requestPairingCode(numeroCodigo)
+                .then((c) => {
+                  const cod = String(c).match(/.{1,4}/g).join('-');
+                  console.log('\n==============================================');
+                  console.log(`  CÓDIGO PARA CONECTAR: ${cod}`);
+                  console.log('  No celular: Aparelhos conectados > Conectar aparelho >');
+                  console.log('  Conectar com número de telefone, e digite o código.');
+                  console.log('==============================================\n');
+                })
+                .catch((e) => console.log(`Não consegui gerar o código: ${e.message}`));
+            }
             return;
           }
           onQR?.(u.qr);
