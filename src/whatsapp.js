@@ -61,9 +61,8 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodi
         version,
         auth: state,
         logger,
-        // Conexão por código só é aceita pelo WhatsApp com nome de navegador real ("Chrome");
-        // com nome inventado o celular responde "código inválido".
-        browser: process.env.WA_COMO_MAC === '1' ? Browsers.macOS('Desktop') : (numeroCodigo ? Browsers.ubuntu('Chrome') : Browsers.ubuntu('Achadinhos Bot')),
+        // Aparece em "Aparelhos conectados" como um navegador comum (Chrome), por QR ou por código.
+        browser: process.env.WA_COMO_MAC === '1' ? Browsers.macOS('Desktop') : Browsers.ubuntu('Chrome'),
         markOnlineOnConnect: false,
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
