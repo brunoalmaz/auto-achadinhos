@@ -22,9 +22,10 @@ on:
         required: false
         default: ''
 
+# Conectar tem fila própria: não espera disparo/simulação, e um pedido novo substitui o anterior.
 concurrency:
-  group: whatsapp
-  cancel-in-progress: false
+  group: conectar
+  cancel-in-progress: true
 
 jobs:
   conectar:
