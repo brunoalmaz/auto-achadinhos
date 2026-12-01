@@ -10,6 +10,7 @@ import makeWASocket, {
   generateMessageID,
 } from 'baileys';
 import { createHash } from 'node:crypto';
+import { rm } from 'node:fs/promises';
 import pino from 'pino';
 import { normalizar, esperar } from './util.js';
 
@@ -28,7 +29,7 @@ export class DeslogadoError extends Error {}
  * - modoLogin=false: se não houver sessão válida, falha com SemSessaoError (não mostra QR).
  * - modoLogin=true: chama onQR(qr) a cada QR novo até a pessoa ler com o celular.
  */
-export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodigo, timeoutMs = 120_000 } = {}) {
+export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodigo, timeoutMs = 120_000, limpou = false } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(pasta);
   let version;
   try {
@@ -96,6 +97,16 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodi
         if (u.connection === 'close' && !terminou) {
           const codigo = u.lastDisconnect?.error?.output?.statusCode;
           if (codigo === DisconnectReason.loggedOut) {
+            // Na hora de conectar, sessão removida no celular: apaga a sessão velha e gera QR novo sozinho.
+            if (modoLogin && !limpou && !terminou) {
+              console.log('Sessão antiga não vale mais. Apagando e gerando QR novo...');
+              terminou = true; clearTimeout(timer);
+              try { sock.end(undefined); } catch { /* ignora */ }
+              rm(pasta, { recursive: true, force: true })
+                .then(() => conectar({ pasta, modoLogin, onQR, onCodigo, timeoutMs, limpou: true }))
+                .then(resolve, reject);
+              return;
+            }
             fim(reject, new DeslogadoError('WhatsApp deslogado (aparelho removido no celular). Conecte de novo.'));
             return;
           }
