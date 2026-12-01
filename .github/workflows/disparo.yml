@@ -18,7 +18,8 @@ on:
 
 # Nunca roda duas conexões de WhatsApp ao mesmo tempo.
 concurrency:
-  group: whatsapp
+  # Simulação não usa o WhatsApp: roda separada e nunca trava a fila do Conectar.
+  group: ${{ inputs.teste && 'simulacao' || 'whatsapp' }}
   cancel-in-progress: false
 
 jobs:
