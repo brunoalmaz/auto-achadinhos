@@ -215,11 +215,14 @@ async function modoEnvio(planilha, dados, agora) {
           await esperar(aleatorioEntre(30, 60) * 1000);
         }
       }
-      const aviso = DRY_RUN ? '' : await conferirNaLoja(oferta).catch(() => '');
-      if (aviso) {
-        console.log(`   ⚠️ Linha ${oferta.linha}: ${aviso} — não enviada`);
-        if (colunas.status) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: aviso }]);
-        continue;
+      // Confere o preço na loja: se mudou, só atualiza a coluna "Preço por" (sem bloquear o envio).
+      const loja = DRY_RUN ? null : await precoNaLoja(oferta.link).catch(() => null);
+      const precoPlanilha = valorBR(oferta.precoPor);
+      if (loja?.preco && !oferta.cupom && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.02) {
+        const novo = formatarBR(loja.preco);
+        console.log(`   💲 Linha ${oferta.linha}: preço atualizado ${oferta.precoPor} -> ${novo}`);
+        oferta.precoPor = novo;
+        if (colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
       }
       const ajuste = ajustarDe(oferta.precoDe, oferta.precoPor);
       if (ajuste) {
