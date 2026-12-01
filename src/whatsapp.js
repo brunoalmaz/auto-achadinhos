@@ -85,9 +85,8 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeou
                 })
                 .catch((e) => console.log(`Não consegui gerar o código: ${e.message}`));
             }
-            return;
           }
-          onQR?.(u.qr);
+          onQR?.(u.qr); // o QR continua aparecendo junto com o código
         }
         if (u.connection === 'open') fim(resolve, { sock, saveCreds });
         if (u.connection === 'close' && !terminou) {
