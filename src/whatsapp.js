@@ -25,7 +25,7 @@ export class DeslogadoError extends Error {}
  * - modoLogin=false: se não houver sessão válida, falha com SemSessaoError (não mostra QR).
  * - modoLogin=true: chama onQR(qr) a cada QR novo até a pessoa ler com o celular.
  */
-export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeoutMs = 120_000 } = {}) {
+export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodigo, timeoutMs = 120_000 } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(pasta);
   let version;
   try {
@@ -82,6 +82,7 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeou
                   console.log('  No celular: Aparelhos conectados > Conectar aparelho >');
                   console.log('  Conectar com número de telefone, e digite o código.');
                   console.log('==============================================\n');
+                  onCodigo?.(cod);
                 })
                 .catch((e) => console.log(`Não consegui gerar o código: ${e.message}`));
             }
