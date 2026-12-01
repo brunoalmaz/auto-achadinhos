@@ -4,6 +4,7 @@ import makeWASocket, {
   Browsers,
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
   proto,
   generateMessageID,
@@ -11,6 +12,10 @@ import makeWASocket, {
 import { createHash } from 'node:crypto';
 import pino from 'pino';
 import { normalizar, esperar } from './util.js';
+
+// Desde 2026 o WhatsApp recusa conexões que se identificam como "WEB" (erro 405 antes do QR).
+// O bot passa a se apresentar como app de Mac.
+proto.ClientPayload.UserAgent.Platform.WEB = proto.ClientPayload.UserAgent.Platform.MACOS;
 
 export class SemSessaoError extends Error {}
 export class DeslogadoError extends Error {}
@@ -24,9 +29,16 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeou
   const { state, saveCreds } = await useMultiFileAuthState(pasta);
   let version;
   try {
-    ({ version } = await fetchLatestBaileysVersion());
-  } catch {
-    version = undefined; // usa a versão embutida no Baileys
+    // versão atual do WhatsApp Web (a da biblioteca fica velha e o WhatsApp recusa)
+    const r = await fetchLatestWaWebVersion();
+    if (r?.isLatest) version = r.version;
+  } catch { /* tenta a da biblioteca */ }
+  if (!version) {
+    try {
+      ({ version } = await fetchLatestBaileysVersion());
+    } catch {
+      version = undefined; // usa a versão embutida no Baileys
+    }
   }
   const logger = pino({ level: process.env.LOG_WA || 'warn' });
 
@@ -41,7 +53,7 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, timeou
         version,
         auth: state,
         logger,
-        browser: Browsers.ubuntu('Achadinhos Bot'),
+        browser: Browsers.macOS('Achadinhos Bot'),
         markOnlineOnConnect: false,
         syncFullHistory: false,
         shouldSyncHistoryMessage: () => false,
