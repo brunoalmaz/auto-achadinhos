@@ -493,7 +493,15 @@ async function main() {
   const planilha = new Planilha(criarAuth(), process.env.PLANILHA_ID);
   const dados = await planilha.carregar();
   console.log(`Achadinhos bot | modo=${MODO}${FORCAR ? ' forçado' : ''}${DRY_RUN ? ' teste' : ''} | ${agora.dataHoraTexto} (${agora.diaSemana})`);
-  if (MODO === 'login') await modoLogin(planilha, dados, agora);
+  if (MODO === 'login') {
+    try {
+      await modoLogin(planilha, dados, agora);
+    } catch (e) {
+      // Não conectou: o painel tira o QR/código velho e mostra "Desconectado" na hora.
+      try { await publicarStatus(resumoStatus(dados, agoraSP(), { whatsapp: 'DESCONECTADO', qr: null, codigo: null, ultima_execucao: { modo: 'login', resultado: 'Não conectou: ' + e.message } })); } catch { /* ignora */ }
+      throw e;
+    }
+  }
   else if (MODO === 'grupos') await modoGrupos(planilha, dados);
   else if (MODO === 'preparar') await modoPreparar(planilha, dados);
   else if (MODO === 'enquete') await modoEnquete(planilha, dados);
