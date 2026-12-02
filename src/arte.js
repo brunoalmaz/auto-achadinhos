@@ -147,19 +147,25 @@ export async function precoNaLoja(link) {
     if (r.status === 404 || r.status === 410) return { preco: 0, esgotado: true };
     const html = await r.text();
     if (/captcha|robot check|api-services-support@amazon/i.test(html)) return null;
-    const esgotado = /schema\.org\/(OutOfStock|SoldOut|Discontinued)|publica[çc][aã]o pausada|produto indispon[ií]vel|n[aã]o dispon[ií]vel no momento|esgotado/i.test(html);
-    const num = (v) => Number(String(v).replace(',', '.')) || 0;
+    // Só conta como esgotado quando a loja marca oficialmente (a palavra solta aparece no código de qualquer página).
+    const esgotado = /schema\.org\/(OutOfStock|SoldOut|Discontinued)|"availability"\s*:\s*"[^"]*(OutOfStock|SoldOut)|publica[çc][aã]o pausada|id="outOfStock"/i.test(html);
+    // Lê "1.299,90", "1299.90" e "1.299" do jeito certo.
+    const num = (v) => {
+      const t = String(v || '').replace(/[^\d.,]/g, '');
+      if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.')) || 0;
+      if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, '')) || 0;
+      return Number(t) || 0;
+    };
     const preco = num(html.match(/itemprop="price"\s+content="(\d+(?:\.\d+)?)"/)?.[1] || 0)
       || num(html.match(/"priceAmount"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
-      || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?/)?.[1] || 0);
+      || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?([\d.,]+)"?/)?.[1] || 0);
     if (!preco && !esgotado) return null;
     // Preço riscado que a própria loja mostra (Mercado Livre e Amazon).
-    const br = (v) => Number(String(v).replace(/\./g, '').replace(',', '.')) || 0;
     const ml = html.match(/andes-money-amount--previous[\s\S]{0,600}?andes-money-amount__fraction[^>]*>([\d.]+)<\/span>(?:[\s\S]{0,250}?andes-money-amount__cents[^>]*>(\d{2})<)?/);
     const de = num(html.match(/"original_price"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
-      || br(html.match(/data-a-strike="true"[^>]*>\s*<span class="a-offscreen">R\$\s*([\d.,]+)/)?.[1] || 0)
-      || br(html.match(/"basisPrice"[^}]*?"amount"\s*:\s*"?([\d.,]+)/)?.[1] || 0)
-      || (ml ? br(ml[1]) + (Number(ml[2] || 0) / 100) : 0);
+      || num(html.match(/data-a-strike="true"[^>]*>\s*<span class="a-offscreen">R\$\s*([\d.,]+)/)?.[1] || 0)
+      || num(html.match(/"basisPrice"[^}]*?"amount"\s*:\s*"?([\d.,]+)/)?.[1] || 0)
+      || (ml ? num(ml[1].replace(/\./g, '')) + (Number(ml[2] || 0) / 100) : 0);
     return { preco, esgotado, de: de > preco ? de : 0 };
   } catch { return null; }
 }
