@@ -36,7 +36,7 @@ export function quantidadeDaRodada(config, jaEnviadosHoje) {
 export function filaNovas(ofertas) {
   return ofertas
     .filter((o) => o.ativo && (o.status === 'FILA' || o.status === ''))
-    .sort((a, b) => (b.prioridade === 'ALTA') - (a.prioridade === 'ALTA') || a.linha - b.linha);
+    .sort((a, b) => (b.prioridade === 'ALTA') - (a.prioridade === 'ALTA') || (b.notaTema || 0) - (a.notaTema || 0) || a.linha - b.linha);
 }
 
 export function repostaveis(ofertas, { agora, repostHoras, repostValidadeDias, hoje }) {
@@ -57,7 +57,7 @@ export function repostaveis(ofertas, { agora, repostHoras, repostValidadeDias, h
 export function sortearComPeso(lista, n, aleatorio = Math.random) {
   return lista
     .map((o) => {
-      const peso = 1 + o.vendas * 3 + o.cliques / 10;
+      const peso = (1 + o.vendas * 3 + o.cliques / 10) * (1 + (o.notaTema || 0));
       return { o, chave: aleatorio() ** (1 / peso) };
     })
     .sort((a, b) => b.chave - a.chave)
