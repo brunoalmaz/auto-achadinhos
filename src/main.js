@@ -146,7 +146,8 @@ async function modoEnvio(planilha, dados, agora) {
     console.log(`Já saíram ${naHora} achadinho(s) na última hora. Esperando a próxima rodada.`);
     return status({ ultima_execucao: { modo: MODO, resultado: 'LIMITE_HORA', detalhe: `${naHora} na última hora` } });
   }
-  const escolhidas = escolherOfertas(dados.ofertas, { n, agora: agora.data, config, hoje });
+  // Pega reservas: se uma oferta não puder sair (sem estoque, sem foto...), a próxima entra no mesmo horário.
+  const escolhidas = escolherOfertas(dados.ofertas, { n: n * 4, agora: agora.data, config, hoje });
   console.log(`Hoje: ${hoje.size}/${config.postsPorDia}. Esta rodada: ${escolhidas.length} oferta(s).`);
   if (!escolhidas.length) {
     return status({ ultima_execucao: { modo: MODO, resultado: 'SEM_OFERTAS', detalhe: n ? 'fila vazia e nada para repostar' : 'meta do dia batida' } });
@@ -179,9 +180,20 @@ async function modoEnvio(planilha, dados, agora) {
   const escrita = [];
   const log = [];
   const { colunas } = dados;
+  let enviadas = 0, okTotal = 0, errosTotal = 0;
+  let vagaAberta = false; // true = já esperou o horário e ainda não mandou nada nele
+  const anotar = (oferta, texto) => {
+    if (DRY_RUN || !colunas.conferencia) return;
+    oferta.conferencia = texto;
+    escrita.push({ range: `Ofertas!${colunas.conferencia}${oferta.linha}`, valor: texto });
+  };
   try {
-    for (const [i, oferta] of escolhidas.entries()) {
-      if (cadencia && !DRY_RUN) {
+    for (const oferta of escolhidas) {
+      if (enviadas >= n) break;
+      const i = enviadas;
+      if (vagaAberta) {
+        // a oferta anterior não pôde sair: esta usa o mesmo horário, sem nova espera
+      } else if (cadencia && !DRY_RUN) {
         // Para antes de invadir a próxima rodada (que começa ~60 min depois desta).
         if (alvo > inicioRodada + 58 * 60_000) break;
         const falta = Math.max(0, Math.round((alvo - Date.now()) / 1000));
@@ -201,6 +213,7 @@ async function modoEnvio(planilha, dados, agora) {
         await avisarProximo(status, `${i + 1}º`, pausa);
         await esperar(pausa * 1000);
       }
+      vagaAberta = true;
       const corteHoje = config.fimPorDia?.[agoraSP().diaSemana];
       if (!FORCAR && corteHoje != null && agoraSP().hora >= corteHoje) {
         console.log(`Passou das ${corteHoje}h (FIM_POR_DIA): parando a rodada.`);
@@ -218,25 +231,39 @@ async function modoEnvio(planilha, dados, agora) {
       // Confere preço e estoque na loja na hora do envio.
       const loja = DRY_RUN ? null : await precoNaLoja(oferta.link).catch(() => null);
       const momentoPulo = () => agoraSP().dataHoraSegTexto;
+      const quando = agoraSP().dataHoraTexto;
+      let conferencia = DRY_RUN ? '' : 'preço conferido';
       if (!DRY_RUN) {
-        let motivo = '';
-        if (!loja) motivo = 'preço não lido na loja; tenta de novo na próxima rodada';
-        else if (loja.esgotado) motivo = 'sem estoque na loja';
-        else if (oferta.cupom && oferta.validadeCupom && oferta.validadeCupom < new Date()) motivo = 'cupom vencido';
-        if (motivo) {
-          console.log(`   ⏭️ Linha ${oferta.linha}: ${motivo}`);
-          log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', motivo]);
+        if (loja?.esgotado) {
+          console.log(`   ⏭️ Linha ${oferta.linha}: sem estoque, indo para a próxima`);
+          anotar(oferta, `sem estoque em ${quando}`);
+          log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem estoque na loja']);
           continue;
         }
+        if (!loja) {
+          // A loja bloqueou a leitura: tenta outra oferta; na 3ª vez seguida manda com o preço da planilha.
+          const vezes = (Number(String(oferta.conferencia || '').match(/pre[çc]o n[aã]o lido \((\d+)\)/)?.[1]) || 0) + 1;
+          if (vezes < 3) {
+            console.log(`   ⏭️ Linha ${oferta.linha}: preço não lido (${vezes}), indo para a próxima`);
+            anotar(oferta, `preço não lido (${vezes}) em ${quando}`);
+            log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', `preço não lido (${vezes})`]);
+            continue;
+          }
+          conferencia = 'preço da planilha (loja não deixou ler)';
+        }
+        if (oferta.cupom && oferta.validadeCupom && oferta.validadeCupom < new Date()) {
+          console.log(`   🎟️ Linha ${oferta.linha}: cupom vencido, sai sem cupom`);
+          oferta.cupom = ''; oferta.precoCupom = '';
+          conferencia += '; cupom vencido, saiu sem cupom';
+        }
       }
-      let conferencia = DRY_RUN ? '' : 'preço conferido';
       const precoPlanilha = valorBR(oferta.precoPor);
       if (loja?.preco && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.02) {
         const novo = formatarBR(loja.preco);
         console.log(`   💲 Linha ${oferta.linha}: preço atualizado ${oferta.precoPor} -> ${novo}`);
         oferta.precoPor = novo;
         oferta.precoMudou = true;
-        conferencia = 'preço corrigido';
+        conferencia = conferencia.replace('preço conferido', 'preço corrigido');
         if (oferta.cupom) oferta.precoCupom = ''; // preço com cupom ficou velho: mostra só o código
         if (colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
       }
@@ -270,7 +297,7 @@ async function modoEnvio(planilha, dados, agora) {
         // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
         console.log(`   ⚠️ Linha ${oferta.linha}: sem foto de fundo branco — marcada ATENÇÃO`);
         if (colunas.status) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: 'ATENÇÃO: SEM FOTO' }]);
-        continue;
+        continue; // vaga continua aberta: a próxima oferta sai neste horário
       }
       const { destinos, desconhecidos } = resolverDestinos(oferta.destino, dados.grupos);
       const momento = () => agoraSP().dataHoraSegTexto;
@@ -298,7 +325,10 @@ async function modoEnvio(planilha, dados, agora) {
         }
       }
 
+      enviadas++; vagaAberta = false;
+      okTotal += okCount; errosTotal += destinos.length - okCount;
       if (DRY_RUN) continue;
+      if (okCount) anotar(oferta, `${conferencia} em ${quando}`);
       if (colunas.status) escrita.push({ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: okCount ? 'ENVIADO' : 'ERRO' });
       if (okCount) {
         if (colunas.ultimoEnvio) escrita.push({ range: `Ofertas!${colunas.ultimoEnvio}${oferta.linha}`, valor: agoraSP().dataHoraTexto });
@@ -328,10 +358,9 @@ async function modoEnvio(planilha, dados, agora) {
   }
   const novo = await planilha.carregar();
   Object.assign(dados, novo);
-  const erros = log.filter((l) => l[4] === 'ERRO').length;
   await publicarStatus(resumoStatus(dados, agoraSP(), {
     whatsapp: 'CONECTADO',
-    ultima_execucao: { modo: MODO, resultado: erros ? 'COM_ERROS' : 'OK', detalhe: `${log.length - erros} envio(s) ok, ${erros} erro(s)` },
+    ultima_execucao: { modo: MODO, resultado: errosTotal ? 'COM_ERROS' : 'OK', detalhe: `${okTotal} envio(s) ok, ${errosTotal} erro(s)` },
   }));
 }
 
