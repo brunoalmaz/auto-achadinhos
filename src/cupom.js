@@ -47,25 +47,42 @@ export function lerCupons(linhas) {
 }
 
 const MODELOS = [
-  { abre: 'Fala, rapaziada! 🎮 Assopra a fita que a HORA DO CUPOM chegou! 💨📼', fecha: '💾 Corre antes do game over, cupom acaba rápido! 🏃‍♂️' },
-  { abre: 'Fala, rapaziada!\n\n🎮 Pausa no game que tem HORA DO CUPOM rodando! ⏸️🔥', fecha: '🕹️ Corre antes de dar GAME OVER no estoque! 🏃‍♂️' },
-  { abre: 'Próxima rodada do dia, rapaziada! 🌙🎮 HORA DO CUPOM no talo!', fecha: 'Amanhã já pode ter acabado, e aí não adianta assoprar a fita não, hein! 💨' },
+  { abre: ['Fala, rapaziada! 🎮', '💨📼 Assopra a fita que a *HORA DO CUPOM* chegou!'], fecha: '💾 Antes do game over, aproveita!' },
+  { abre: ['Fala, rapaziada! 🎮', '⏸️ Pausa no game que tem *HORA DO CUPOM* rodando! 🔥'], fecha: '🕹️ Garante antes de dar game over no estoque!' },
+  { abre: ['Próxima rodada do dia, rapaziada! 🌙', '🎮 *HORA DO CUPOM* no talo!'], fecha: 'Amanhã pode não ter mais, e aí não adianta assoprar a fita! 💨' },
 ];
 
 const preco = (v) => {
   const t = String(v).replace(/^R\$\s*/i, '').trim();
-  return t ? `R$ ${t.replace(/,00$/, '')}` : '';
+  return t ? `R$ ${t}` : '';
 };
+const valor = (v) => Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
 
 export function montarCupom(itens, indiceHorario) {
   const m = MODELOS[Math.floor(Math.random() * MODELOS.length)]; // texto aleatório a cada disparo
-  const blocos = itens.map((c) => [
-    `🎮 *${c.produto}*`,
-    c.por ? `💰 ${c.de ? `~${preco(c.de)}~ ` : ''}*${preco(c.por)}*` : '',
-    c.cupom ? `🎟️ Cupom: *${c.cupom}*` : '',
-    `🛒 ${c.seuLink || c.linkOriginal}`,
-  ].filter(Boolean).join('\n'));
-  return [`*${m.abre}*`, '', blocos.join('\n\n'), '', `_${m.fecha}_`].join('\n');
+  const blocos = itens.map((c) => {
+    const temDe = c.de && valor(c.de) > valor(c.por);
+    return [
+      `🎮 *${c.produto}*`,
+      '',
+      temDe ? `💸 De ~${preco(c.de)}~` : '',
+      c.por ? `✅ *Por ${preco(c.por)}*` : '',
+      c.cupom ? `🎟️ Com o cupom *${c.cupom}*` : '',
+      '',
+      `🛒 *Compre aqui:*\n${c.seuLink || c.linkOriginal}`,
+    ].filter((l, k, arr) => l !== '' || (arr[k - 1] && arr[k - 1] !== '')).join('\n').trim();
+  });
+  return [
+    m.abre.join('\n\n'),
+    '',
+    blocos.join('\n\n━━━━━━━━━━\n\n'),
+    '',
+    '_Links de afiliado_',
+    '',
+    m.fecha,
+    '',
+    '⚡ *Corre, que a oferta e o cupom acabam rápido!*',
+  ].join('\n');
 }
 
 /** Horários do dia que já chegaram (até 90 min atrás) e ainda não rodaram hoje. */
