@@ -113,6 +113,21 @@ export async function buscarFotoNaRede(nome) {
 }
 
 /** Foto boa pra arte: loja primeiro, depois a rede. */
+/**
+ * Foto para a arte a partir da imagem da planilha.
+ * Se a imagem já é uma arte antiga do achadinho (1000x1162, com banner e preço), recorta só o produto.
+ * Se é uma foto comum, usa inteira.
+ */
+export async function fotoDaImagemPlanilha(img) {
+  if (!img) return null;
+  const { width, height } = await sharp(img).metadata();
+  if (width && height && Math.abs(width / height - 1000 / 1162) < 0.02) {
+    const base = await sharp(img).resize(1000, 1162, { fit: 'fill' }).toBuffer();
+    return sharp(base).extract({ left: AREA.x, top: AREA.y, width: AREA.w, height: AREA.h }).png().toBuffer();
+  }
+  return img;
+}
+
 export async function fotoBoa(link) {
   // busca na rede desligada (Google fechou a API, ML bloqueia); sem foto boa, a oferta fica em ATENÇÃO e é revisada a cada 2 dias.
   const f = await fotoDaLoja(link);
