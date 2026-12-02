@@ -31,6 +31,7 @@ const COLUNAS = {
   'cliques': 'cliques',
   'vendas': 'vendas',
   'comissao (r$)': 'comissao',
+  'validade cupom': 'validadeCupom',
 };
 
 export function criarAuth() {
@@ -185,6 +186,7 @@ export function lerOfertas(linhas) {
       desconto: v('desconto'),
       cupom: v('cupom'),
       precoCupom: v('precoCupom'),
+      validadeCupom: lerDataBR(v('validadeCupom')),
       link: v('link'),
       imagem: v('imagem'),
       destino: v('destino'),
