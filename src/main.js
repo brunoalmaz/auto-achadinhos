@@ -240,9 +240,19 @@ async function modoEnvio(planilha, dados, agora) {
         if (oferta.cupom) oferta.precoCupom = ''; // preço com cupom ficou velho: mostra só o código
         if (colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
       }
+      if (valorBR(oferta.precoDe) <= valorBR(oferta.precoPor) && loja?.de > valorBR(oferta.precoPor)) {
+        // "De" da planilha vazio ou errado: usa o preço riscado que a loja mostra.
+        oferta.precoDe = formatarBR(loja.de);
+        oferta.desconto = `${Math.round((1 - valorBR(oferta.precoPor) / loja.de) * 100)}%`;
+        const fixDe = [];
+        if (colunas.precoDe) fixDe.push({ range: `Ofertas!${colunas.precoDe}${oferta.linha}`, valor: oferta.precoDe });
+        if (colunas.desconto) fixDe.push({ range: `Ofertas!${colunas.desconto}${oferta.linha}`, valor: oferta.desconto });
+        if (fixDe.length) await planilha.escreverCelulas(fixDe);
+      }
       if (valorBR(oferta.precoDe) <= valorBR(oferta.precoPor)) {
-        // "De" vazio ou não maior que o "Por": a linha do "De" e do desconto some da mensagem.
+        // Sem preço riscado de verdade: some a linha do "De" e entra um selo verdadeiro.
         oferta.precoDe = ''; oferta.desconto = '';
+        oferta.selo = oferta.precoMudou && loja?.preco < precoPlanilha ? '📉 *Baixou de preço*' : '🔥 *Menor preço que achamos hoje*';
       }
       const texto = montarMensagem(sortearModelo(dados.modelos), oferta);
       let imagem = null;
