@@ -98,14 +98,15 @@ export async function importarAchadinhos(sock, planilha, dados, { limite = 40, p
     if (pareceChamada(l[2])) { const n = await nomeNaLoja(l[1]); if (n) l[2] = n; }
     let ok = false;
     try { ok = !!(await fotoBoa(l[1], l[2])); } catch { /* sem foto */ }
-    if (!ok) l[14] = 'ATENÇÃO: SEM FOTO';
+    // sem foto: não mexe no status; anota só na coluna Conferência (T)
+    l.push('', '', ok ? '' : 'sem foto da loja');
   }
   if (novas.length) {
     // grava logo abaixo da última oferta (o append jogava pro fim da aba por causa das caixas de seleção)
     const colC = await planilha.sheets.spreadsheets.values.get({ spreadsheetId: planilha.id, range: 'Ofertas!C:C' });
     const ini = (colC.data.values || []).length + 1;
     await planilha.sheets.spreadsheets.values.update({
-      spreadsheetId: planilha.id, range: `Ofertas!A${ini}:Q${ini + novas.length - 1}`, valueInputOption: 'RAW',
+      spreadsheetId: planilha.id, range: `Ofertas!A${ini}:T${ini + novas.length - 1}`, valueInputOption: 'RAW',
       requestBody: { values: novas },
     });
   }
