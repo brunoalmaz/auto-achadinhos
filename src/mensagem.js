@@ -66,7 +66,10 @@ export function montarMensagem(modelo, oferta) {
     const usados = [...linha.matchAll(/\{(\w+)\}/g)].map((m) => m[1].toLowerCase());
     const conhecidos = usados.filter((k) => k in campos);
     if (conhecidos.some((k) => !String(campos[k] ?? '').trim())) continue;
-    saida.push(linha.replace(/\{(\w+)\}/g, (m, k) => (k.toLowerCase() in campos ? campos[k.toLowerCase()] : m)));
+    // Campo que o bot não conhece nunca aparece escrito na mensagem: some, e a linha some se ficar vazia.
+    const pronta = linha.replace(/\{(\w+)\}/g, (m, k) => (k.toLowerCase() in campos ? campos[k.toLowerCase()] : ''));
+    if (usados.some((k) => !(k in campos))) continue;
+    saida.push(pronta);
   }
   return saida.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
