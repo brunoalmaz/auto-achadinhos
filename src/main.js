@@ -203,8 +203,6 @@ async function modoEnvio(planilha, dados, agora) {
           for (let fim = Date.now() + falta * 1000; Date.now() < fim;) {
             await esperar(Math.min(60_000, fim - Date.now()));
             try { await rodarHoraDoCupom(sock, planilha, dados); } catch (e) { console.log(`   ⚠️ cupom: ${e.message}`); }
-        try { await conferirPrecosDoDia(planilha, dados); } catch (e) { console.log(`   ⚠️ preços: ${e.message}`); }
-        try { await achadinhosDoDia(sock, planilha, dados); } catch (e) { console.log(`   ⚠️ achadinhos: ${e.message}`); }
           }
         }
         alvo = Date.now() + config.intervaloMin * 60_000;
@@ -242,7 +240,10 @@ async function modoEnvio(planilha, dados, agora) {
         }
         if (!loja) {
           // A loja bloqueou a leitura: tenta outra oferta; na 3ª vez seguida manda com o preço da planilha.
-          const vezes = (Number(String(oferta.conferencia || '').match(/pre[çc]o n[aã]o lido \((\d+)\)/)?.[1]) || 0) + 1;
+          // Conta só as falhas de hoje.
+          const anterior = String(oferta.conferencia || '');
+          const deHoje = anterior.includes(agoraSP().hojeTexto);
+          const vezes = (deHoje ? Number(anterior.match(/pre[çc]o n[aã]o lido \((\d+)\)/)?.[1]) || 0 : 0) + 1;
           if (vezes < 3) {
             console.log(`   ⏭️ Linha ${oferta.linha}: preço não lido (${vezes}), indo para a próxima`);
             anotar(oferta, `preço não lido (${vezes}) em ${quando}`);
@@ -251,7 +252,8 @@ async function modoEnvio(planilha, dados, agora) {
           }
           conferencia = 'preço da planilha (loja não deixou ler)';
         }
-        if (oferta.cupom && oferta.validadeCupom && oferta.validadeCupom < new Date()) {
+        // Cupom vale até o fim do dia escrito na planilha.
+        if (oferta.cupom && oferta.validadeCupom && oferta.validadeCupom.getTime() + 86400000 < Date.now()) {
           console.log(`   🎟️ Linha ${oferta.linha}: cupom vencido, sai sem cupom`);
           oferta.cupom = ''; oferta.precoCupom = '';
           conferencia += '; cupom vencido, saiu sem cupom';
@@ -296,6 +298,7 @@ async function modoEnvio(planilha, dados, agora) {
       if (!imagem && !DRY_RUN) {
         // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
         console.log(`   ⚠️ Linha ${oferta.linha}: sem foto de fundo branco — marcada ATENÇÃO`);
+        log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem foto']);
         if (colunas.status) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: 'ATENÇÃO: SEM FOTO' }]);
         continue; // vaga continua aberta: a próxima oferta sai neste horário
       }
@@ -347,8 +350,10 @@ async function modoEnvio(planilha, dados, agora) {
   } finally {
     if (sock) await desconectar(sock);
     if (!DRY_RUN) {
-      await planilha.escreverCelulas(escrita);
-      await planilha.anexarLog(log);
+      try {
+        await planilha.escreverCelulas(escrita);
+        await planilha.anexarLog(log);
+      } catch (e) { console.log(`⚠️ não consegui gravar na planilha no fim: ${e.message}`); }
     }
   }
 
