@@ -18,10 +18,11 @@ export async function gerarArte({ foto, preco }) {
     const { width, height } = await sharp(img).metadata();
     camadas.push({ input: img, left: AREA.x + Math.round((AREA.w - width) / 2), top: AREA.y + Math.round((AREA.h - height) / 2) });
   }
-  const valor = String(preco || '').replace(/^R\$\s*/i, '').trim();
+  // Sem preço na imagem (o preço fica só no texto da mensagem): a caixa roxa mostra "OFERTA".
+  const valor = 'OFERTA';
   if (valor) {
-    const texto = `R$ ${valor}`;
-    const tam = Math.min(58, Math.floor(330 / (texto.length * 0.62))); // cabe na caixa roxa sem esticar
+    const texto = valor;
+    const tam = 56;
     const svg = `<svg width="1000" height="1162" xmlns="http://www.w3.org/2000/svg"><text x="${SELO.cx}" y="${SELO.cy}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${tam}" fill="#ffffff">${texto}</text></svg>`;
     camadas.push({ input: Buffer.from(svg), left: 0, top: 0 });
   }
