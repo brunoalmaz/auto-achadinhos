@@ -9,7 +9,7 @@ import { criarAuth, Planilha } from './planilha.js';
 import { agoraSP, esperar, aleatorioEntre, lerDataBR, ajustarDe, valorBR, formatarBR } from './util.js';
 import { enviadasUltimaHora, enviadasHoje, quantidadeDaRodada, escolherOfertas, resolverDestinos, filaNovas, repostaveis } from './selecao.js';
 import { montarMensagem, sortearModelo } from './mensagem.js';
-import { gerarArte, fotoBoa, precoNaLoja, fotoDaImagemPlanilha } from './arte.js';
+import { gerarArte, fotoBoa, precoNaLoja } from './arte.js';
 import { importarAchadinhos } from './importarCupons.js';
 import { conectar, desconectar, localizarGrupos, lerCanais, enviarPost, enviarEnquete, SemSessaoError, DeslogadoError } from './whatsapp.js';
 import { publicarStatus } from './status.js';
@@ -286,18 +286,16 @@ async function modoEnvio(planilha, dados, agora) {
       const texto = montarMensagem(sortearModelo(dados.modelos), oferta);
       let imagem = null;
       let avisoImagem = '';
-      // Arte nova na hora, com o preço que acabou de ser conferido.
-      try {
-        const foto = await fotoBoa(oferta.link, oferta.produto);
-        if (foto) imagem = await gerarArte({ foto, preco: oferta.precoPor });
-      } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
-      if (!imagem && oferta.imagem) {
-        // reserva: a imagem da planilha (de arte antiga aproveita só o produto, sem o preço velho)
+      // 1º: a imagem do Drive/planilha, do jeito que está (sem editar).
+      if (oferta.imagem) {
+        try { imagem = await planilha.baixarImagem(oferta.imagem); avisoImagem = 'imagem da planilha'; } catch (e) { avisoImagem = `imagem da planilha falhou (${e.message})`; }
+      }
+      // 2º: sem imagem na planilha, monta a arte com a foto da loja.
+      if (!imagem) {
         try {
-          const fotoPlanilha = await planilha.baixarImagem(oferta.imagem);
-          const foto = await fotoDaImagemPlanilha(fotoPlanilha);
-          if (foto) { imagem = await gerarArte({ foto }); avisoImagem = 'imagem da planilha'; }
-        } catch (e) { avisoImagem = `sem imagem (${e.message})`; }
+          const foto = await fotoBoa(oferta.link, oferta.produto);
+          if (foto) imagem = await gerarArte({ foto });
+        } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
       }
       if (!imagem && !DRY_RUN) {
         // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
