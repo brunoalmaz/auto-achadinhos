@@ -7,7 +7,7 @@ const SELO = { cx: 660, cy: 1056 };              // centro do selo de preço
 
 let moldura = null;
 
-const CHAMADAS = ['OFERTA', 'DESCONTÃO', 'BAIXOU', 'IMPERDÍVEL', 'SUPER OFERTA', 'PREÇO BOM', 'CORRE', 'ACHADINHO', 'APROVEITA', 'PROMOÇÃO'];
+const CHAMADAS = ['OFERTA', 'DESCONTÃO', 'BAIXOU', 'IMPERDÍVEL', 'SUPER OFERTA', 'PREÇO BOM', 'CORRE', 'ACHADINHO', 'APROVEITA', 'PROMOÇÃO', '12X NO CARTÃO'];
 
 export async function gerarArte({ foto, preco }) {
   if (!moldura) moldura = await readFile(new URL('../assets/moldura-achadinho.png', import.meta.url));
