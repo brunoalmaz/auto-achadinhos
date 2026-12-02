@@ -9,7 +9,7 @@ import { criarAuth, Planilha } from './planilha.js';
 import { agoraSP, esperar, aleatorioEntre, lerDataBR, ajustarDe, valorBR, formatarBR } from './util.js';
 import { enviadasUltimaHora, enviadasHoje, quantidadeDaRodada, escolherOfertas, resolverDestinos, filaNovas, repostaveis } from './selecao.js';
 import { montarMensagem, sortearModelo } from './mensagem.js';
-import { gerarArte, fotoBoa, precoNaLoja } from './arte.js';
+import { gerarArte, fotoBoa, precoNaLoja, fundoBranco } from './arte.js';
 import { importarAchadinhos } from './importarCupons.js';
 import { conectar, desconectar, localizarGrupos, lerCanais, enviarPost, enviarEnquete, SemSessaoError, DeslogadoError } from './whatsapp.js';
 import { publicarStatus } from './status.js';
@@ -291,9 +291,12 @@ async function modoEnvio(planilha, dados, agora) {
         const foto = await fotoBoa(oferta.link, oferta.produto);
         if (foto) imagem = await gerarArte({ foto, preco: oferta.precoPor });
       } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
-      if (!imagem && !oferta.precoMudou) {
-        // reserva: a imagem da planilha (preço não mudou)
-        try { imagem = await planilha.baixarImagem(oferta.imagem); avisoImagem = 'imagem da planilha'; } catch (e) { avisoImagem = `sem imagem (${e.message})`; }
+      if (!imagem && oferta.imagem) {
+        // reserva: a foto da planilha, só se for o produto em fundo branco (arte antiga com preço não serve)
+        try {
+          const fotoPlanilha = await planilha.baixarImagem(oferta.imagem);
+          if (fotoPlanilha && await fundoBranco(fotoPlanilha)) { imagem = await gerarArte({ foto: fotoPlanilha }); avisoImagem = 'foto da planilha'; }
+        } catch (e) { avisoImagem = `sem imagem (${e.message})`; }
       }
       if (!imagem && !DRY_RUN) {
         // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
