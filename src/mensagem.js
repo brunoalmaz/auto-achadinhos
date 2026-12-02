@@ -26,8 +26,10 @@ export function camposDaOferta(o) {
     preco_cupom: limparPreco(o.precoCupom),
     // Linha pronta do cupom: com preço se a planilha calculou, senão só o código.
     cupom_info: !o.cupom ? '' : (limparPreco(o.precoCupom)
-      ? `*R$ ${limparPreco(o.precoCupom)}* com o cupom ${o.cupom}`
-      : `Use o cupom ${o.cupom}`),
+      ? `Com o cupom *${o.cupom}*, sai por *R$ ${limparPreco(o.precoCupom)}*`
+      : `Use o cupom *${o.cupom}*`),
+    // Frase final: fala do cupom só quando a oferta tem cupom.
+    fechamento: o.cupom ? 'Corre, que a oferta e o cupom acabam rápido!' : 'Corre, que a oferta acaba rápido!',
     link: o.link,
   };
 }
