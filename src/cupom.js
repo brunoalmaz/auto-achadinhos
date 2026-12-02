@@ -79,8 +79,6 @@ export function montarCupom(itens, indiceHorario) {
     '',
     blocos.join('\n\n━━━━━━━━━━\n\n'),
     '',
-    '_Links de afiliado_',
-    '',
     m.fecha,
     '',
     '⚡ *Corre, que a oferta e o cupom acabam rápido!*',
