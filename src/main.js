@@ -538,6 +538,32 @@ async function modoEditarEnquete(planilha, dados) {
   await publicarStatus(resumoStatus(dados, agoraSP(), { whatsapp: 'CONECTADO', ultima_execucao: { modo: 'enquete', resultado: 'OK', detalhe: 'enquete salva' } }));
 }
 
+// Mensagem avulsa (imagem + texto) só para os GRUPOS ativos; canais ficam de fora.
+async function modoAvulso(planilha, dados) {
+  const texto = process.env.AVULSO_TEXTO || '';
+  const imagem = process.env.AVULSO_IMAGEM ? await planilha.baixarImagem(process.env.AVULSO_IMAGEM) : null;
+  const grupos = dados.grupos.filter((g) => g.ativo && g.jid && g.jid.endsWith('@g.us'));
+  console.log(`Mensagem avulsa para ${grupos.length} grupo(s).`);
+  const { sock } = await conectar();
+  const log = [];
+  try {
+    for (const [j, g] of grupos.entries()) {
+      if (j > 0) await esperar(aleatorioEntre(dados.config.pausaDestinoMinSeg, dados.config.pausaDestinoMaxSeg) * 1000);
+      try {
+        await enviarPost(sock, g.jid, { texto, imagem });
+        log.push([agoraSP().dataHoraSegTexto, '', 'Mensagem avulsa', g.nome, 'OK', 'avulsa']);
+        console.log(`   ✅ ${g.nome}`);
+      } catch (e) {
+        log.push([agoraSP().dataHoraSegTexto, '', 'Mensagem avulsa', g.nome, 'ERRO', e.message]);
+        console.log(`   ❌ ${g.nome}: ${e.message}`);
+      }
+    }
+  } finally {
+    await desconectar(sock);
+    await planilha.anexarLog(log).catch(() => {});
+  }
+}
+
 async function main() {
   const agora = agoraSP();
   const planilha = new Planilha(criarAuth(), process.env.PLANILHA_ID);
@@ -556,6 +582,7 @@ async function main() {
   else if (MODO === 'preparar') await modoPreparar(planilha, dados);
   else if (MODO === 'enquete') await modoEnquete(planilha, dados);
   else if (MODO === 'editar-enquete') await modoEditarEnquete(planilha, dados);
+  else if (MODO === 'avulso') await modoAvulso(planilha, dados);
   else await modoEnvio(planilha, dados, agora);
 }
 
