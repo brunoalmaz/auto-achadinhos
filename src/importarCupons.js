@@ -5,6 +5,7 @@ import { conectar, desconectar } from './whatsapp.js';
 import { criarAuth, Planilha } from './planilha.js';
 import { agoraSP, ajustarDe } from './util.js';
 import { interpretar, TEMAS } from './cupom.js';
+import { notaTermometro } from './termometro.js';
 import { fotoBoa, nomeNaLoja, pareceChamada } from './arte.js';
 
 function* nos(n) { if (!n || typeof n !== 'object') return; yield n; if (Array.isArray(n.content)) for (const c of n.content) yield* nos(c); }
@@ -35,16 +36,16 @@ export async function importarCupons(sock, planilha, dados, { links, limite = 10
       const msg = proto.Message.decode(pt.content);
       const texto = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || '';
       const o = interpretar(texto);
-      if (!o || !o.cupom || ja.has(o.link) || !TEMAS.test(`${o.produto} ${texto}`)) continue;
+      if (!o || !o.cupom || ja.has(o.link) || (!notaTermometro(`${o.produto} ${texto}`, dados.termometro) && !TEMAS.test(`${o.produto} ${texto}`))) continue;
       if (/^(acesse|aqui|link|resgate|clique|no link|na loja)$/i.test(o.cupom.trim())) continue;
       if (!(await linkDeProduto(o.link))) continue; // link de perfil/loja/vitrine, sem produto
       ja.add(o.link);
       const t = Number(x.attrs?.t || 0) * 1000;
       const quando = t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }).replace(',', '') : agoraSP().dataHoraTexto;
-      achadas.push({ t, linha: [quando, nome, o.produto, o.loja, o.de, o.por, o.cupom, o.link, '', false, '', ''] });
+      achadas.push({ nota: notaTermometro(o.produto, dados.termometro), t, linha: [quando, nome, o.produto, o.loja, o.de, o.por, o.cupom, o.link, '', false, '', ''] });
     }
   }
-  const novas = achadas.sort((a, b) => b.t - a.t).slice(0, limite).map((a) => a.linha);
+  const novas = achadas.sort((a, b) => b.nota - a.nota || b.t - a.t).slice(0, limite).map((a) => a.linha);
   if (novas.length) {
     // grava logo abaixo da última linha preenchida na coluna A (o append caía na coluna J por causa das caixas de seleção)
     const colA = await planilha.sheets.spreadsheets.values.get({ spreadsheetId: planilha.id, range: "'Hora do Cupom'!A:A" });
@@ -78,7 +79,8 @@ export async function importarAchadinhos(sock, planilha, dados, { limite = 40, p
       const texto = msg.conversation || msg.extendedTextMessage?.text || msg.imageMessage?.caption || msg.videoMessage?.caption || '';
       const o = interpretar(texto);
       if (o?.produto) o.produto = o.produto.replace(/^\s*[\w\sÀ-ú]*\]\s*/, '').replace(/\s*via (Mercado Livre|Amazon|Shopee|AliExpress|KaBuM)\S*\s*$/i, '').trim();
-      if (!o?.produto || !o.link || !o.por || !TEMAS.test(o.produto)) continue;
+      const nota = o?.produto ? notaTermometro(o.produto, dados.termometro) : 0;
+      if (!o?.produto || !o.link || !o.por || (!nota && !TEMAS.test(o.produto))) continue;
       if (/liberado cupom|fa[çc]a parte|come[çc]ou a|grupo/i.test(o.produto)) continue;
       const chave = o.link.toLowerCase(), chaveP = o.produto.toLowerCase();
       if (ja.has(chave) || ja.has(chaveP)) continue;
@@ -86,10 +88,11 @@ export async function importarAchadinhos(sock, planilha, dados, { limite = 40, p
       const num = (v) => Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
       const desc = num(o.de) > num(o.por) ? `${Math.round((1 - num(o.por) / num(o.de)) * 100)}%` : '';
       const aj = ajustarDe(o.de, o.por);
-      achadas.push({ t: Number(x.attrs?.t || 0), linha: [agoraSP().hojeTexto, o.link, o.produto, o.loja || '', aj ? aj.de : (o.de || ''), o.por, aj ? aj.desconto : desc, o.cupom || '', '', '', '', '', '', false, '', '', ''] });
+      achadas.push({ nota, t: Number(x.attrs?.t || 0), linha: [agoraSP().hojeTexto, o.link, o.produto, o.loja || '', aj ? aj.de : (o.de || ''), o.por, aj ? aj.desconto : desc, o.cupom || '', '', '', '', '', '', false, '', '', ''] });
     }
   }
-  const novas = achadas.sort((a, b) => b.t - a.t).slice(0, limite).map((a) => a.linha);
+  // Bússola: primeiro o que combina com o tema mais quente do Termômetro, depois o mais recente.
+  const novas = achadas.sort((a, b) => b.nota - a.nota || b.t - a.t).slice(0, limite).map((a) => a.linha);
   for (const l of novas) {
     // confere se a loja tem foto de fundo branco; se não, já sinaliza
     if (pareceChamada(l[2])) { const n = await nomeNaLoja(l[1]); if (n) l[2] = n; }
