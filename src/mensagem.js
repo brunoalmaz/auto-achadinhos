@@ -32,8 +32,18 @@ export function camposDaOferta(o) {
     fechamento: o.cupom ? 'Corre, que a oferta e o cupom acabam rápido!' : 'Corre, que a oferta acaba rápido!',
     // Selo verdadeiro para quando a loja não mostra preço riscado.
     selo: o.selo || '',
+    // Edição limitada / especial, reconhecida pelo nome do produto.
+    edicao: edicaoEspecial(o.produto),
     link: o.link,
   };
+}
+
+/** Linha de edição limitada/especial pelo nome do produto (vazia se não for). */
+export function edicaoEspecial(nome) {
+  const t = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/colecionador|collector|deluxe|edicao especial|special edition|specialist edition|premium edition|ultimate edition|gold edition|edicao de luxo|steelbook|anniversary edition|edicao de aniversario|bundle|kit/.test(t)) return '📦 *Edição especial: vem com itens extras*';
+  if (/edicao limitada|limited edition|limited|limitada/.test(t)) return '⭐ *Edição limitada*';
+  return '';
 }
 
 /** " (10% a menos)" quando o cupom baixa o preço. */
