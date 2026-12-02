@@ -47,9 +47,11 @@ export function lerCupons(linhas) {
 }
 
 const MODELOS = [
-  { abre: ['Fala, rapaziada! 🎮', '💨📼 Assopra a fita que a *HORA DO CUPOM* chegou!'], fecha: '💾 Antes do game over, aproveita!' },
+  { abre: ['Fala, rapaziada! 🎮', '💨📼 Assopra a fita que a *HORA DO CUPOM* chegou!'], fecha: '💾 Salva o progresso antes do game over!' },
   { abre: ['Fala, rapaziada! 🎮', '⏸️ Pausa no game que tem *HORA DO CUPOM* rodando! 🔥'], fecha: '🕹️ Garante antes de dar game over no estoque!' },
   { abre: ['Próxima rodada do dia, rapaziada! 🌙', '🎮 *HORA DO CUPOM* no talo!'], fecha: 'Amanhã pode não ter mais, e aí não adianta assoprar a fita! 💨' },
+  { abre: ['Press start, rapaziada! 🕹️', '🍄 Power-up liberado: é a *HORA DO CUPOM*!'], fecha: '👾 Essa fase não tem continue!' },
+  { abre: ['Player 1 e Player 2, chega mais! 🎮🎮', '⭐ Fase bônus da *HORA DO CUPOM* aberta!'], fecha: '📼 Cartucho bom some rápido da prateleira!' },
 ];
 
 const preco = (v) => {
