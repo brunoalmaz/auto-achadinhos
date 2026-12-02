@@ -12,7 +12,11 @@ export function lerTermometro(linhas) {
     const peso = temp.includes('quente') ? 3 : temp.includes('morno') ? 2 : temp.includes('base') ? 1 : 0;
     const parte = Number(String(l[6] || '').replace(/[^\d]/g, '')) || 0;
     const palavras = [l[0], ...String(l[5] || '').split(/[,;\n]+/)].map((p) => norm(p).trim()).filter((p) => p.length >= 2);
-    return { tema: String(l[0] || '').trim(), peso, parte, palavras, ativo: !/pausad|encerrad/.test(norm(l[7])) };
+    // Desde/Até: o tema só vale dentro do período (vazio = sem limite).
+    const data = (v) => { const m = String(v || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], 3)) : null; };
+    const desde = data(l[3]), ate = data(l[4]), agora = new Date();
+    const noPeriodo = (!desde || agora >= desde) && (!ate || agora < new Date(ate.getTime() + 86400000));
+    return { tema: String(l[0] || '').trim(), peso, parte, palavras, ativo: noPeriodo && !/pausad|encerrad/.test(norm(l[7])) };
   }).filter((t) => t.tema && t.ativo && t.peso > 0 && t.palavras.length);
 }
 
