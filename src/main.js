@@ -239,20 +239,8 @@ async function modoEnvio(planilha, dados, agora) {
           log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem estoque na loja']);
           continue;
         }
-        if (!loja) {
-          // A loja bloqueou a leitura: tenta outra oferta; na 3ª vez seguida manda com o preço da planilha.
-          // Conta só as falhas de hoje.
-          const anterior = String(oferta.conferencia || '');
-          const deHoje = anterior.includes(agoraSP().hojeTexto);
-          const vezes = (deHoje ? Number(anterior.match(/pre[çc]o n[aã]o lido \((\d+)\)/)?.[1]) || 0 : 0) + 1;
-          if (vezes < 3) {
-            console.log(`   ⏭️ Linha ${oferta.linha}: preço não lido (${vezes}), indo para a próxima`);
-            anotar(oferta, `preço não lido (${vezes}) em ${quando}`);
-            log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', `preço não lido (${vezes})`]);
-            continue;
-          }
-          conferencia = 'preço da planilha (loja não deixou ler)';
-        }
+        // A loja não deixou ler o preço: manda com o preço da planilha.
+        if (!loja) conferencia = 'preço da planilha (loja não deixou ler)';
         // Cupom vale até o fim do dia escrito na planilha.
         if (oferta.cupom && oferta.validadeCupom && oferta.validadeCupom.getTime() + 86400000 < Date.now()) {
           console.log(`   🎟️ Linha ${oferta.linha}: cupom vencido, sai sem cupom`);
@@ -302,7 +290,7 @@ async function modoEnvio(planilha, dados, agora) {
         // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
         console.log(`   ⚠️ Linha ${oferta.linha}: sem foto de fundo branco — marcada ATENÇÃO`);
         log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem foto']);
-        if (colunas.status) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: 'ATENÇÃO: SEM FOTO' }]);
+        anotar(oferta, `sem imagem em ${quando}`); // não muda o status: a oferta continua na planilha
         continue; // vaga continua aberta: a próxima oferta sai neste horário
       }
       const { destinos, desconhecidos } = resolverDestinos(oferta.destino, dados.grupos);
@@ -335,7 +323,9 @@ async function modoEnvio(planilha, dados, agora) {
       okTotal += okCount; errosTotal += destinos.length - okCount;
       if (DRY_RUN) continue;
       if (okCount) anotar(oferta, `${conferencia} em ${quando}`);
-      if (colunas.status) escrita.push({ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: okCount ? 'ENVIADO' : 'ERRO' });
+      // Só marca ENVIADO quando saiu; se não deu pra enviar, não marca erro (a oferta continua como está).
+      if (okCount && colunas.status) escrita.push({ range: `Ofertas!${colunas.status}${oferta.linha}`, valor: 'ENVIADO' });
+      if (!okCount) anotar(oferta, `não enviada em ${quando}`);
       if (okCount) {
         if (colunas.ultimoEnvio) escrita.push({ range: `Ofertas!${colunas.ultimoEnvio}${oferta.linha}`, valor: agoraSP().dataHoraTexto });
         if (colunas.qtdEnvios) escrita.push({ range: `Ofertas!${colunas.qtdEnvios}${oferta.linha}`, valor: oferta.qtdEnvios + 1 });
