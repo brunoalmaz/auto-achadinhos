@@ -153,6 +153,13 @@ export async function precoNaLoja(link) {
       || num(html.match(/"priceAmount"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
       || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?(\d+(?:[.,]\d{1,2})?)"?/)?.[1] || 0);
     if (!preco && !esgotado) return null;
-    return { preco, esgotado };
+    // Preço riscado que a própria loja mostra (Mercado Livre e Amazon).
+    const br = (v) => Number(String(v).replace(/\./g, '').replace(',', '.')) || 0;
+    const ml = html.match(/andes-money-amount--previous[\s\S]{0,600}?andes-money-amount__fraction[^>]*>([\d.]+)<\/span>(?:[\s\S]{0,250}?andes-money-amount__cents[^>]*>(\d{2})<)?/);
+    const de = num(html.match(/"original_price"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
+      || br(html.match(/data-a-strike="true"[^>]*>\s*<span class="a-offscreen">R\$\s*([\d.,]+)/)?.[1] || 0)
+      || br(html.match(/"basisPrice"[^}]*?"amount"\s*:\s*"?([\d.,]+)/)?.[1] || 0)
+      || (ml ? br(ml[1]) + (Number(ml[2] || 0) / 100) : 0);
+    return { preco, esgotado, de: de > preco ? de : 0 };
   } catch { return null; }
 }
