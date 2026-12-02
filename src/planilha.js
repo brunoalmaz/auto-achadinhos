@@ -33,6 +33,7 @@ const COLUNAS = {
   'vendas': 'vendas',
   'comissao (r$)': 'comissao',
   'validade cupom': 'validadeCupom',
+  'conferencia': 'conferencia',
 };
 
 export function criarAuth() {
@@ -192,6 +193,7 @@ export function lerOfertas(linhas) {
       cupom: v('cupom'),
       precoCupom: v('precoCupom'),
       validadeCupom: lerDataBR(v('validadeCupom')),
+      conferencia: v('conferencia'),
       link: v('link'),
       imagem: v('imagem'),
       destino: v('destino'),
@@ -213,6 +215,7 @@ export function lerOfertas(linhas) {
       desconto: col('desconto'),
       ultimoEnvio: col('ultimoEnvio'),
       qtdEnvios: col('qtdEnvios'),
+      conferencia: col('conferencia'),
     },
   };
 }
