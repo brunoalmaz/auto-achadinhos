@@ -215,39 +215,46 @@ async function modoEnvio(planilha, dados, agora) {
           await esperar(aleatorioEntre(30, 60) * 1000);
         }
       }
-      // Confere o preço na loja: se mudou, só atualiza a coluna "Preço por" (sem bloquear o envio).
+      // Confere preço e estoque na loja na hora do envio.
       const loja = DRY_RUN ? null : await precoNaLoja(oferta.link).catch(() => null);
+      const momentoPulo = () => agoraSP().dataHoraSegTexto;
+      if (!DRY_RUN) {
+        let motivo = '';
+        if (!loja) motivo = 'preço não lido na loja; tenta de novo na próxima rodada';
+        else if (loja.esgotado) motivo = 'sem estoque na loja';
+        else if (oferta.cupom && oferta.validadeCupom && oferta.validadeCupom < new Date()) motivo = 'cupom vencido';
+        if (motivo) {
+          console.log(`   ⏭️ Linha ${oferta.linha}: ${motivo}`);
+          log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', motivo]);
+          continue;
+        }
+      }
+      let conferencia = DRY_RUN ? '' : 'preço conferido';
       const precoPlanilha = valorBR(oferta.precoPor);
-      if (loja?.preco && !oferta.cupom && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.02) {
+      if (loja?.preco && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.02) {
         const novo = formatarBR(loja.preco);
         console.log(`   💲 Linha ${oferta.linha}: preço atualizado ${oferta.precoPor} -> ${novo}`);
         oferta.precoPor = novo;
-        oferta.precoMudou = true; // a imagem da planilha tem o preço velho: gera arte nova
+        oferta.precoMudou = true;
+        conferencia = 'preço corrigido';
+        if (oferta.cupom) oferta.precoCupom = ''; // preço com cupom ficou velho: mostra só o código
         if (colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
       }
-      const ajuste = ajustarDe(oferta.precoDe, oferta.precoPor);
-      if (ajuste) {
-        // "De" vazio ou igual ao "Por": +15% pra oferta sair com desconto
-        oferta.precoDe = ajuste.de; oferta.desconto = ajuste.desconto;
-        const fix = [];
-        if (colunas.precoDe) fix.push({ range: `Ofertas!${colunas.precoDe}${oferta.linha}`, valor: ajuste.de });
-        if (colunas.desconto) fix.push({ range: `Ofertas!${colunas.desconto}${oferta.linha}`, valor: ajuste.desconto });
-        if (!DRY_RUN && fix.length) await planilha.escreverCelulas(fix);
+      if (valorBR(oferta.precoDe) <= valorBR(oferta.precoPor)) {
+        // "De" vazio ou não maior que o "Por": a linha do "De" e do desconto some da mensagem.
+        oferta.precoDe = ''; oferta.desconto = '';
       }
       const texto = montarMensagem(sortearModelo(dados.modelos), oferta);
       let imagem = null;
       let avisoImagem = '';
+      // Arte nova na hora, com o preço que acabou de ser conferido.
       try {
-        if (!oferta.precoMudou) imagem = await planilha.baixarImagem(oferta.imagem);
-      } catch (e) {
-        avisoImagem = `sem imagem (${e.message}); enviado só texto`;
-      }
-      if (!imagem) {
-        // sem imagem na planilha: cria a arte na hora, com o preço "Por" atual
-        try {
-          const foto = await fotoBoa(oferta.link, oferta.produto);
-          if (foto) { imagem = await gerarArte({ foto, preco: oferta.precoPor }); avisoImagem = 'arte criada automaticamente'; }
-        } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
+        const foto = await fotoBoa(oferta.link, oferta.produto);
+        if (foto) imagem = await gerarArte({ foto, preco: oferta.precoPor });
+      } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
+      if (!imagem && !oferta.precoMudou) {
+        // reserva: a imagem da planilha (preço não mudou)
+        try { imagem = await planilha.baixarImagem(oferta.imagem); avisoImagem = 'imagem da planilha'; } catch (e) { avisoImagem = `sem imagem (${e.message})`; }
       }
       if (!imagem && !DRY_RUN) {
         // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
@@ -272,7 +279,7 @@ async function modoEnvio(planilha, dados, agora) {
         try {
           if (!DRY_RUN) await enviarPost(sock, g.jid, { texto, imagem });
           okCount++;
-          const det = [oferta.repost ? 'repost' : 'nova', avisoImagem].filter(Boolean).join('; ');
+          const det = [oferta.repost ? 'repost' : 'nova', conferencia, avisoImagem].filter(Boolean).join('; ');
           log.push([momento(), oferta.linha, oferta.produto, g.nome, 'OK', DRY_RUN ? `teste: ${det}` : det]);
           console.log(`   ✅ ${g.nome}${avisoImagem ? ' (só texto)' : ''}`);
         } catch (e) {
