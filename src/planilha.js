@@ -2,6 +2,7 @@
 
 import { google } from 'googleapis';
 import { lerCupons } from './cupom.js';
+import { carregarTermometro, notaTermometro } from './termometro.js';
 import { letraColuna, lerDataBR, verdadeiro, numeroBR, normalizar } from './util.js';
 
 const ESCOPOS = [
@@ -55,8 +56,12 @@ export class Planilha {
       ranges: ['Ofertas!A1:Z', 'Grupos!A1:E', 'Config!A1:B', 'Modelos!A1:C', 'Log!A1:F', 'Disponiveis!A1:C', 'Enquetes!A1:I', "'Hora do Cupom'!A1:L"],
     });
     const [ofertas, grupos, config, modelos, log, disponiveis = [], enquetes = [], cupons = []] = res.data.valueRanges.map((v) => v.values || []);
+    const termometro = await carregarTermometro(this.sheets);
+    const lidas = lerOfertas(ofertas);
+    for (const o of lidas.ofertas) o.notaTema = notaTermometro(o.produto, termometro);
     return {
-      ...lerOfertas(ofertas),
+      ...lidas,
+      termometro,
       grupos: lerGrupos(grupos),
       config: lerConfig(config),
       modelos: lerModelos(modelos),
