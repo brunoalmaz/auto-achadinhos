@@ -7,6 +7,8 @@ const SELO = { cx: 660, cy: 1056 };              // centro do selo de preço
 
 let moldura = null;
 
+const CHAMADAS = ['OFERTA', 'DESCONTÃO', 'BAIXOU', 'IMPERDÍVEL', 'SUPER OFERTA', 'PREÇO BOM', 'CORRE', 'ACHADINHO', 'APROVEITA', 'PROMOÇÃO'];
+
 export async function gerarArte({ foto, preco }) {
   if (!moldura) moldura = await readFile(new URL('../assets/moldura-achadinho.png', import.meta.url));
   const camadas = [];
@@ -18,11 +20,11 @@ export async function gerarArte({ foto, preco }) {
     const { width, height } = await sharp(img).metadata();
     camadas.push({ input: img, left: AREA.x + Math.round((AREA.w - width) / 2), top: AREA.y + Math.round((AREA.h - height) / 2) });
   }
-  // Sem preço na imagem (o preço fica só no texto da mensagem): a caixa roxa mostra "OFERTA".
-  const valor = 'OFERTA';
+  // Sem preço na imagem (o preço fica só no texto da mensagem): a caixa roxa mostra uma chamada sorteada.
+  const valor = CHAMADAS[Math.floor(Math.random() * CHAMADAS.length)];
   if (valor) {
     const texto = valor;
-    const tam = 56;
+    const tam = Math.min(56, Math.floor(330 / (texto.length * 0.62))); // cabe na caixa roxa
     const svg = `<svg width="1000" height="1162" xmlns="http://www.w3.org/2000/svg"><text x="${SELO.cx}" y="${SELO.cy}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="${tam}" fill="#ffffff">${texto}</text></svg>`;
     camadas.push({ input: Buffer.from(svg), left: 0, top: 0 });
   }
