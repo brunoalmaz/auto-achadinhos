@@ -26,12 +26,22 @@ export function camposDaOferta(o) {
     preco_cupom: limparPreco(o.precoCupom),
     // Linha pronta do cupom: com preço se a planilha calculou, senão só o código.
     cupom_info: !o.cupom ? '' : (limparPreco(o.precoCupom)
-      ? `Com o cupom *${o.cupom}*, sai por *R$ ${limparPreco(o.precoCupom)}*`
+      ? `Com o cupom *${o.cupom}*, sai por *R$ ${limparPreco(o.precoCupom)}*${economia(o.precoPor, o.precoCupom)}`
       : `Use o cupom *${o.cupom}*`),
     // Frase final: fala do cupom só quando a oferta tem cupom.
     fechamento: o.cupom ? 'Corre, que a oferta e o cupom acabam rápido!' : 'Corre, que a oferta acaba rápido!',
+    // Selo verdadeiro para quando a loja não mostra preço riscado.
+    selo: o.selo || '',
     link: o.link,
   };
+}
+
+/** " (10% a menos)" quando o cupom baixa o preço. */
+function economia(por, comCupom) {
+  const n = (v) => Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+  const p = n(por), c = n(comCupom);
+  if (!p || !c || c >= p) return '';
+  return ` (${Math.round((1 - c / p) * 100)}% a menos)`;
 }
 
 /**
