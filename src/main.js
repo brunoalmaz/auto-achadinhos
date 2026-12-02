@@ -125,6 +125,7 @@ async function modoEnvio(planilha, dados, agora) {
   const motivoHorario = dentroDoHorario(config, agora);
   if (motivoHorario && !FORCAR) {
     console.log(`Nada a fazer: ${motivoHorario}.`);
+    try { await fechamentoDoDia(planilha, dados, agora); } catch (e) { console.log(`⚠️ fechamento: ${e.message}`); }
     return status({ ultima_execucao: { modo: MODO, resultado: 'FORA_DO_HORARIO', detalhe: motivoHorario } });
   }
 
@@ -365,6 +366,7 @@ async function modoEnvio(planilha, dados, agora) {
   }
   const novo = await planilha.carregar();
   Object.assign(dados, novo);
+  try { await fechamentoDoDia(planilha, dados, agoraSP()); } catch (e) { console.log(`⚠️ fechamento: ${e.message}`); }
   await publicarStatus(resumoStatus(dados, agoraSP(), {
     whatsapp: 'CONECTADO',
     ultima_execucao: { modo: MODO, resultado: errosTotal ? 'COM_ERROS' : 'OK', detalhe: `${okTotal} envio(s) ok, ${errosTotal} erro(s)` },
@@ -540,8 +542,23 @@ async function modoEditarEnquete(planilha, dados) {
 
 // Mensagem avulsa (imagem + texto) só para os GRUPOS ativos; canais ficam de fora.
 async function modoAvulso(planilha, dados) {
-  const texto = process.env.AVULSO_TEXTO || '';
-  const imagem = process.env.AVULSO_IMAGEM ? await planilha.baixarImagem(process.env.AVULSO_IMAGEM) : null;
+  await enviarAvulso(planilha, dados, { texto: process.env.AVULSO_TEXTO || '', imagemUrl: process.env.AVULSO_IMAGEM || '', rotulo: 'Mensagem avulsa' });
+}
+
+// Fechamento do dia: depois da última rodada, manda a imagem + link da aba Config só nos grupos (uma vez por dia).
+async function fechamentoDoDia(planilha, dados, agora) {
+  const { config } = dados;
+  if (!config.fechamentoImagem && !config.fechamentoTexto) return;
+  if (!config.dias.includes(agora.diaSemana)) return;
+  const ultimaHora = config.fimPorDia?.[agora.diaSemana] != null ? config.fimPorDia[agora.diaSemana] - 1 : config.horaFim;
+  if (agora.hora < ultimaHora) return;
+  if (dados.log.some((l) => l.produto === 'Fechamento do dia' && l.resultado === 'OK' && l.dataHora.includes(agora.hojeTexto))) return;
+  console.log('Fechamento do dia: enviando imagem + link nos grupos.');
+  await enviarAvulso(planilha, dados, { texto: config.fechamentoTexto, imagemUrl: config.fechamentoImagem, rotulo: 'Fechamento do dia' });
+}
+
+async function enviarAvulso(planilha, dados, { texto, imagemUrl, rotulo }) {
+  const imagem = imagemUrl ? await planilha.baixarImagem(imagemUrl) : null;
   const grupos = dados.grupos.filter((g) => g.ativo && g.jid && g.jid.endsWith('@g.us'));
   console.log(`Mensagem avulsa para ${grupos.length} grupo(s).`);
   const { sock } = await conectar();
@@ -551,10 +568,10 @@ async function modoAvulso(planilha, dados) {
       if (j > 0) await esperar(aleatorioEntre(dados.config.pausaDestinoMinSeg, dados.config.pausaDestinoMaxSeg) * 1000);
       try {
         await enviarPost(sock, g.jid, { texto, imagem });
-        log.push([agoraSP().dataHoraSegTexto, '', 'Mensagem avulsa', g.nome, 'OK', 'avulsa']);
+        log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'OK', 'avulsa']);
         console.log(`   ✅ ${g.nome}`);
       } catch (e) {
-        log.push([agoraSP().dataHoraSegTexto, '', 'Mensagem avulsa', g.nome, 'ERRO', e.message]);
+        log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'ERRO', e.message]);
         console.log(`   ❌ ${g.nome}: ${e.message}`);
       }
     }
