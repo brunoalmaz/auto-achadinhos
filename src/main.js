@@ -145,12 +145,14 @@ async function modoEnvio(planilha, dados, agora) {
   for (const l of dados.log) { const d = l.resultado === 'OK' && lerDataBR(l.dataHora); if (d && d.getTime() > ultimoEnvio) ultimoEnvio = d.getTime(); }
   if (!n && naHora) {
     console.log(`Já saíram ${naHora} achadinho(s) na última hora. Esperando a próxima rodada.`);
+    try { await fechamentoDoDia(planilha, dados, agora); } catch (e) { console.log(`⚠️ fechamento: ${e.message}`); }
     return status({ ultima_execucao: { modo: MODO, resultado: 'LIMITE_HORA', detalhe: `${naHora} na última hora` } });
   }
   // Pega reservas: se uma oferta não puder sair (sem estoque, sem foto...), a próxima entra no mesmo horário.
   const escolhidas = escolherOfertas(dados.ofertas, { n: n * 4, agora: agora.data, config, hoje });
   console.log(`Hoje: ${hoje.size}/${config.postsPorDia}. Esta rodada: ${escolhidas.length} oferta(s).`);
   if (!escolhidas.length) {
+    try { await fechamentoDoDia(planilha, dados, agora); } catch (e) { console.log(`⚠️ fechamento: ${e.message}`); }
     return status({ ultima_execucao: { modo: MODO, resultado: 'SEM_OFERTAS', detalhe: n ? 'fila vazia e nada para repostar' : 'meta do dia batida' } });
   }
 
