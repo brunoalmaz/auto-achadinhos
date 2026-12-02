@@ -26,9 +26,9 @@ export async function importarCupons(sock, planilha, dados, { links, limite = 10
   const ja = new Set((dados.cupons || []).map((c) => c.linkOriginal));
   const achadas = [];
   for (const c of codigos) {
-    const m = await sock.newsletterMetadata('invite', c);
+    let m; try { m = await sock.newsletterMetadata('invite', c); } catch (e) { console.log(`⚠️ canal ${c}: ${e.message}`); continue; }
     const nome = m?.thread_metadata?.name?.text || c;
-    const r = await sock.query({ tag: 'iq', attrs: { type: 'get', xmlns: 'newsletter', to: 's.whatsapp.net' }, content: [{ tag: 'messages', attrs: { type: 'jid', jid: m.id, count: String(porCanal) } }] });
+    let r; try { r = await sock.query({ tag: 'iq', attrs: { type: 'get', xmlns: 'newsletter', to: 's.whatsapp.net' }, content: [{ tag: 'messages', attrs: { type: 'jid', jid: m.id, count: String(porCanal) } }] }); } catch (e) { console.log(`⚠️ canal ${c}: ${e.message}`); continue; }
     for (const x of nos(r)) {
       if (x.tag !== 'message') continue;
       const pt = x.content?.find?.((y) => y.tag === 'plaintext');
@@ -69,8 +69,8 @@ export async function importarAchadinhos(sock, planilha, dados, { limite = 40, p
   const ja = new Set((atual.data.values || []).flat().map((v) => String(v).trim().toLowerCase()));
   const achadas = [];
   for (const c of codigos) {
-    const m = await sock.newsletterMetadata('invite', c);
-    const r = await sock.query({ tag: 'iq', attrs: { type: 'get', xmlns: 'newsletter', to: 's.whatsapp.net' }, content: [{ tag: 'messages', attrs: { type: 'jid', jid: m.id, count: String(porCanal) } }] });
+    let m; try { m = await sock.newsletterMetadata('invite', c); } catch (e) { console.log(`⚠️ canal ${c}: ${e.message}`); continue; }
+    let r; try { r = await sock.query({ tag: 'iq', attrs: { type: 'get', xmlns: 'newsletter', to: 's.whatsapp.net' }, content: [{ tag: 'messages', attrs: { type: 'jid', jid: m.id, count: String(porCanal) } }] }); } catch (e) { console.log(`⚠️ canal ${c}: ${e.message}`); continue; }
     for (const x of nos(r)) {
       if (x.tag !== 'message') continue;
       const pt = x.content?.find?.((y) => y.tag === 'plaintext');
