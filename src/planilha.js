@@ -263,6 +263,7 @@ export function lerConfig(linhas) {
     cupomQtd: num('CUPOM_QTD', 5),
     fechamentoImagem: String(c.FECHAMENTO_IMAGEM || '').trim(),
     fechamentoTexto: String(c.FECHAMENTO_TEXTO || '').trim(),
+    fechamentoLink: String(c.FECHAMENTO_LINK || '').trim(),
     canaisCupom: String(c.CANAIS_CUPOM || '').split(/[\s,;]+/).filter(Boolean),
     // Ex.: "TER=17,QUI=17" → nesses dias nada sai a partir das 17:00.
     fimPorDia: Object.fromEntries(String(c.FIM_POR_DIA || '').toUpperCase().split(/[,;\s]+/)
