@@ -8,9 +8,17 @@ on:
         type: string
         required: false
       texto:
-        description: 'Texto da mensagem'
+        description: 'Texto junto da imagem'
         type: string
-        required: true
+        required: false
+      link:
+        description: 'Link mandado logo depois, sozinho (ex.: link do canal)'
+        type: string
+        required: false
+      destino:
+        description: 'Link de canal para teste (vazio = grupos ativos)'
+        type: string
+        required: false
 
 concurrency:
   group: whatsapp
@@ -38,6 +46,8 @@ jobs:
           MODO: avulso
           AVULSO_IMAGEM: ${{ inputs.imagem }}
           AVULSO_TEXTO: ${{ inputs.texto }}
+          AVULSO_LINK: ${{ inputs.link }}
+          AVULSO_DESTINO: ${{ inputs.destino }}
           GOOGLE_SA_JSON: ${{ secrets.GOOGLE_SA_JSON }}
           PLANILHA_ID: ${{ secrets.PLANILHA_ID }}
           PANEL_TOKEN: ${{ secrets.PANEL_TOKEN }}
