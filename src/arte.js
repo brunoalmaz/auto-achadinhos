@@ -174,9 +174,14 @@ export async function precoNaLoja(link) {
       if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, '')) || 0;
       return Number(t) || 0;
     };
-    const preco = num(html.match(/itemprop="price"\s+content="(\d+(?:\.\d+)?)"/)?.[1] || 0)
-      || num(html.match(/"priceAmount"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
-      || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?([\d.,]+)"?/)?.[1] || 0);
+    // Amazon: só o preço da caixa de compra ("priceToPay"). Outros números da página
+    // (outros vendedores, acessórios, parcelas) já fizeram o preço sair errado.
+    const amz = html.match(/priceToPay[\s\S]{0,800}?a-price-whole">([\d.]+)[\s\S]{0,300}?a-price-fraction">(\d{2})/);
+    const ehAmazon = /amazon\.com/i.test(r.url || link);
+    const preco = ehAmazon
+      ? (amz ? num(`${amz[1]},${amz[2]}`) : 0)
+      : (num(html.match(/itemprop="price"\s+content="(\d+(?:\.\d+)?)"/)?.[1] || 0)
+        || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?([\d.,]+)"?/)?.[1] || 0));
     if (!preco && !esgotado) return null;
     // Preço riscado que a própria loja mostra (Mercado Livre e Amazon).
     const ml = html.match(/andes-money-amount--previous[\s\S]{0,600}?andes-money-amount__fraction[^>]*>([\d.]+)<\/span>(?:[\s\S]{0,250}?andes-money-amount__cents[^>]*>(\d{2})<)?/);
