@@ -303,6 +303,15 @@ async function modoEnvio(planilha, dados, agora) {
       if (DRY_RUN) console.log(texto.split('\n').map((l) => `    ${l}`).join('\n'));
 
       let okCount = 0;
+      // A conexão cai durante a espera longa entre ofertas: confere e reconecta antes de mandar.
+      const reconectar = async () => {
+        try { sock?.end(undefined); } catch { /* ignora */ }
+        console.log('   🔄 conexão caiu, reconectando...');
+        ({ sock } = await conectar());
+      };
+      if (!DRY_RUN && sock && !sock.ws?.isOpen) {
+        try { await reconectar(); } catch (e) { console.log(`   ⚠️ reconexão: ${e.message}`); }
+      }
       for (const [j, g] of destinos.entries()) {
         if (j > 0) await esperar(aleatorioEntre(config.pausaDestinoMinSeg, config.pausaDestinoMaxSeg) * 1000);
         if (!g.jid && !DRY_RUN) {
@@ -310,7 +319,15 @@ async function modoEnvio(planilha, dados, agora) {
           continue;
         }
         try {
-          if (!DRY_RUN) await enviarPost(sock, g.jid, { texto, imagem });
+          if (!DRY_RUN) {
+            try {
+              await enviarPost(sock, g.jid, { texto, imagem });
+            } catch (e) {
+              if (!/connection (closed|lost|terminated)/i.test(e.message)) throw e;
+              await reconectar(); // caiu no meio: reconecta e tenta de novo uma vez
+              await enviarPost(sock, g.jid, { texto, imagem });
+            }
+          }
           okCount++;
           const det = [oferta.repost ? 'repost' : 'nova', conferencia, avisoImagem].filter(Boolean).join('; ');
           log.push([momento(), oferta.linha, oferta.produto, g.nome, 'OK', DRY_RUN ? `teste: ${det}` : det]);
