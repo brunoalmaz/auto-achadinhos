@@ -8,6 +8,7 @@ import makeWASocket, {
   useMultiFileAuthState,
   proto,
   generateMessageID,
+  prepareWAMessageMedia,
 } from 'baileys';
 import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -212,6 +213,18 @@ export async function enviarLink(sock, jid, url) {
       if (img) {
         const buf = Buffer.from(await (await fetch(img)).arrayBuffer());
         linkPreview.jpegThumbnail = await sharp(buf).resize(300, 300, { fit: 'cover' }).jpeg({ quality: 80 }).toBuffer();
+        // Grupos: o WhatsApp só mostra a prévia se a miniatura subir para o servidor
+        if (!jid.endsWith('@newsletter')) {
+          try {
+            const { imageMessage } = await prepareWAMessageMedia({ image: buf }, { upload: sock.waUploadToServer, mediaTypeOverride: 'thumbnail-link' });
+            if (imageMessage) {
+              linkPreview.highQualityThumbnail = imageMessage;
+              if (imageMessage.jpegThumbnail) linkPreview.jpegThumbnail = Buffer.from(imageMessage.jpegThumbnail);
+            }
+          } catch (e) {
+            console.log(`   ⚠️ miniatura do link não subiu: ${e.message}`);
+          }
+        }
       }
     }
   } catch (e) {
