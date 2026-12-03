@@ -96,7 +96,7 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodi
           }
           onQR?.(u.qr); // o QR continua aparecendo junto com o código
         }
-        if (u.connection === 'open') fim(resolve, { sock, saveCreds });
+        if (u.connection === 'open') fim(resolve, { sock: Object.assign(sock, { _pasta: pasta }), saveCreds });
         if (u.connection === 'close' && !terminou) {
           const codigo = u.lastDisconnect?.error?.output?.statusCode;
           if (codigo === DisconnectReason.loggedOut) {
@@ -125,7 +125,7 @@ export async function conectar({ pasta = 'auth', modoLogin = false, onQR, onCodi
 
 export async function desconectar(sock) {
   await esperar(4000); // dá tempo das mensagens saírem e das chaves serem salvas
-  try { sock.end(undefined); } catch { /* ignora */ }
+  try { atual(sock).end(undefined); } catch { /* ignora */ }
 }
 
 /**
@@ -187,7 +187,7 @@ export async function lerCanais(sock, links) {
   return canais;
 }
 
-export async function enviarPost(sock, jid, { texto, imagem }) {
+async function _enviarPost(sock, jid, { texto, imagem }) {
   if (imagem && jid.endsWith('@newsletter')) return enviarImagemCanal(sock, jid, imagem, texto);
   if (imagem) return sock.sendMessage(jid, { image: imagem, caption: texto });
   return sock.sendMessage(jid, { text: texto });
@@ -197,7 +197,7 @@ export async function enviarPost(sock, jid, { texto, imagem }) {
  * Link com prévia (título, descrição e miniatura), montada a partir das
  * tags og: da página. Se a página não responder, manda o link sem prévia.
  */
-export async function enviarLink(sock, jid, url) {
+async function _enviarLink(sock, jid, url) {
   let linkPreview = null;
   try {
     const html = await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } })).text();
@@ -285,7 +285,7 @@ async function enviarImagemCanal(sock, jid, imagem, legenda) {
 }
 
 /** Enquete nativa do WhatsApp. varias=true deixa marcar mais de uma opção. */
-export async function enviarEnquete(sock, jid, { pergunta, opcoes, varias }) {
+async function _enviarEnquete(sock, jid, { pergunta, opcoes, varias }) {
   if (jid.endsWith('@newsletter')) {
     // canal: a biblioteca descarta o <meta polltype>; monta a mensagem na mão
     const msg = { pollCreationMessageV3: { name: pergunta, options: opcoes.slice(0, 12).map((o) => ({ optionName: o })), selectableOptionsCount: 1 } };
@@ -302,3 +302,39 @@ export async function enviarEnquete(sock, jid, { pergunta, opcoes, varias }) {
   }
   return sock.sendMessage(jid, { poll: { name: pergunta, values: opcoes.slice(0, 12), selectableCount: varias ? 0 : 1 } });
 }
+
+/*
+ * Reconexão automática em todo envio (ofertas, cupom, enquete, fechamento).
+ * A conexão cai nas esperas longas ("Connection Closed"): antes de mandar,
+ * confere se está aberta; se cair no meio, reconecta e tenta mais uma vez.
+ * Quem chamou continua com o mesmo objeto: a conexão nova fica ligada nele.
+ */
+function atual(sock) {
+  let s = sock;
+  while (s?._substituto) s = s._substituto;
+  return s;
+}
+async function trocarConexao(sock) {
+  const velho = atual(sock);
+  try { velho.end(undefined); } catch { /* ignora */ }
+  console.log('   🔄 conexão caiu, reconectando...');
+  const { sock: novo } = await conectar({ pasta: velho._pasta || 'auth' });
+  velho._substituto = novo;
+  return novo;
+}
+async function comReconexao(sock, fn) {
+  let s = atual(sock);
+  if (s?.ws && s.ws.isOpen === false) {
+    try { s = await trocarConexao(sock); } catch (e) { console.log(`   ⚠️ reconexão: ${e.message}`); }
+  }
+  try {
+    return await fn(s);
+  } catch (e) {
+    if (!/connection (closed|lost|terminated)/i.test(e.message || '')) throw e;
+    s = await trocarConexao(sock);
+    return fn(s);
+  }
+}
+export function enviarPost(sock, jid, conteudo) { return comReconexao(sock, (s) => _enviarPost(s, jid, conteudo)); }
+export function enviarLink(sock, jid, url) { return comReconexao(sock, (s) => _enviarLink(s, jid, url)); }
+export function enviarEnquete(sock, jid, enquete) { return comReconexao(sock, (s) => _enviarEnquete(s, jid, enquete)); }
