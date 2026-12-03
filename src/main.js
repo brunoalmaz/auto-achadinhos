@@ -209,7 +209,7 @@ async function modoEnvio(planilha, dados, agora) {
           }
         }
         alvo = Date.now() + config.intervaloMin * 60_000;
-      } else if (i > 0) {
+      } else if (i > 0 && !DRY_RUN) {
         const pausa = aleatorioEntre(config.pausaMinSeg, config.pausaMaxSeg);
         await avisarProximo(status, `${i + 1}º`, pausa);
         await esperar(pausa * 1000);
@@ -230,7 +230,8 @@ async function modoEnvio(planilha, dados, agora) {
         }
       }
       // Confere preço e estoque na loja na hora do envio.
-      const loja = DRY_RUN ? null : await precoNaLoja(oferta.link).catch(() => null);
+      const loja = await precoNaLoja(oferta.link).catch(() => null);
+      if (DRY_RUN) console.log(`   🔎 loja: ${loja ? (loja.esgotado ? 'sem estoque' : `${formatarBR(loja.preco)}${loja.de ? ` (riscado ${formatarBR(loja.de)})` : ''}`) : 'não deixou ler'} | planilha: ${oferta.precoPor}`);
       const momentoPulo = () => agoraSP().dataHoraSegTexto;
       const quando = agoraSP().dataHoraTexto;
       let conferencia = DRY_RUN ? '' : 'preço conferido';
@@ -253,7 +254,7 @@ async function modoEnvio(planilha, dados, agora) {
       const precoPlanilha = valorBR(oferta.precoPor);
       // Diferença grande demais entre loja e planilha: leitura suspeita. Não manda
       // preço errado; anota para conferir e passa para a próxima oferta.
-      if (!DRY_RUN && loja?.preco && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.35) {
+      if (loja?.preco && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.35) {
         console.log(`   ⚠️ Linha ${oferta.linha}: preço suspeito (planilha ${oferta.precoPor}, loja ${formatarBR(loja.preco)}), não enviada`);
         anotar(oferta, `preço suspeito: planilha ${oferta.precoPor}, loja ${formatarBR(loja.preco)}, conferir (${quando})`);
         log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', `preço suspeito (loja ${formatarBR(loja.preco)})`]);
@@ -266,7 +267,7 @@ async function modoEnvio(planilha, dados, agora) {
         oferta.precoMudou = true;
         conferencia = conferencia.replace('preço conferido', 'preço corrigido');
         if (oferta.cupom) oferta.precoCupom = ''; // preço com cupom ficou velho: mostra só o código
-        if (colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
+        if (!DRY_RUN && colunas.precoPor) await planilha.escreverCelulas([{ range: `Ofertas!${colunas.precoPor}${oferta.linha}`, valor: novo }]);
       }
       if (valorBR(oferta.precoDe) <= valorBR(oferta.precoPor) && loja?.de > valorBR(oferta.precoPor)) {
         // "De" da planilha vazio ou errado: usa o preço riscado que a loja mostra.
@@ -275,7 +276,7 @@ async function modoEnvio(planilha, dados, agora) {
         const fixDe = [];
         if (colunas.precoDe) fixDe.push({ range: `Ofertas!${colunas.precoDe}${oferta.linha}`, valor: oferta.precoDe });
         if (colunas.desconto) fixDe.push({ range: `Ofertas!${colunas.desconto}${oferta.linha}`, valor: oferta.desconto });
-        if (fixDe.length) await planilha.escreverCelulas(fixDe);
+        if (!DRY_RUN && fixDe.length) await planilha.escreverCelulas(fixDe);
       }
       if (valorBR(oferta.precoDe) <= valorBR(oferta.precoPor)) {
         // Sem preço riscado de verdade: some a linha do "De" e entra um selo verdadeiro.
@@ -339,7 +340,7 @@ async function modoEnvio(planilha, dados, agora) {
           okCount++;
           const det = [oferta.repost ? 'repost' : 'nova', conferencia, avisoImagem].filter(Boolean).join('; ');
           log.push([momento(), oferta.linha, oferta.produto, g.nome, 'OK', DRY_RUN ? `teste: ${det}` : det]);
-          console.log(`   ✅ ${g.nome}${avisoImagem ? ' (só texto)' : ''}`);
+          console.log(`   ✅ ${g.nome}${!imagem ? ' (só texto)' : ''}`);
         } catch (e) {
           log.push([momento(), oferta.linha, oferta.produto, g.nome, 'ERRO', e.message]);
           console.log(`   ❌ ${g.nome}: ${e.message}`);
