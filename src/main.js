@@ -134,7 +134,7 @@ async function modoEnvio(planilha, dados, agora) {
   // Janela de 45 min (com 60 min de janela): como os horários são sorteados, o 2º post da rodada anterior
   // pode ter saído há 40–50 min; contar 60 min cortaria a rodada nova pela metade.
   // Disparo manual: trava de 2 a cada 45 min. Automático: nunca pula a rodada; só espera o respiro mínimo depois do último envio.
-  const naHora = FORCAR ? enviadasUltimaHora(dados.log, agora.data, lerDataBR, config.janelaMin * 0.75 * 60_000) : 0;
+  const naHora = FORCAR && !DRY_RUN ? enviadasUltimaHora(dados.log, agora.data, lerDataBR, config.janelaMin * 0.75 * 60_000) : 0;
   const livresNaHora = Math.max(0, config.postsPorExecucao - naHora);
   // Cadência fixa (INTERVALO_MIN, ex.: 25): cada rodada de hora manda quantos couberem até a próxima rodada.
   const cadencia = !FORCAR && config.intervaloMin > 0;
