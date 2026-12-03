@@ -572,6 +572,11 @@ async function fechamentoDoDia(planilha, dados, agora) {
   if (!config.dias.includes(agora.diaSemana)) return;
   const ultimaHora = config.fimPorDia?.[agora.diaSemana] != null ? config.fimPorDia[agora.diaSemana] - 1 : config.horaFim;
   if (agora.hora < ultimaHora) return;
+  // Só depois do último achadinho do dia: se ainda cabe outra oferta antes do fim, espera.
+  const fimHora = ultimaHora + 1;
+  const faltaMin = fimHora * 60 - (agora.hora * 60 + agora.minuto);
+  if (faltaMin > 0 && faltaMin > (config.intervaloMin || 0)) return;
+  if (DRY_RUN) { console.log('(simulação) o fechamento do dia sairia agora nos grupos'); return; }
   if (dados.log.some((l) => l.produto === 'Fechamento do dia' && l.resultado === 'OK' && l.dataHora.includes(agora.hojeTexto))) return;
   console.log('Fechamento do dia: enviando imagem + link nos grupos.');
   await enviarAvulso(planilha, dados, { texto: config.fechamentoTexto, imagemUrl: config.fechamentoImagem, link: config.fechamentoLink, rotulo: 'Fechamento do dia' });
