@@ -552,7 +552,7 @@ async function modoEditarEnquete(planilha, dados) {
 // Mensagem avulsa (imagem + texto) só para os GRUPOS ativos; canais ficam de fora.
 async function modoAvulso(planilha, dados) {
   await enviarAvulso(planilha, dados, {
-    texto: process.env.AVULSO_TEXTO || '', imagemUrl: process.env.AVULSO_IMAGEM || '', link: process.env.AVULSO_LINK || '',
+    texto: (process.env.AVULSO_TEXTO || '').replace(/\\n/g, '\n'), imagemUrl: process.env.AVULSO_IMAGEM || '', link: process.env.AVULSO_LINK || '',
     destino: process.env.AVULSO_DESTINO || '', rotulo: 'Mensagem avulsa',
   });
 }
