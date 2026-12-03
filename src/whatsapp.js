@@ -12,6 +12,7 @@ import makeWASocket, {
 import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import pino from 'pino';
+import sharp from 'sharp';
 import { normalizar, esperar } from './util.js';
 
 // Desde 2026 o WhatsApp recusa conexões que se identificam como "WEB" (erro 405 antes do QR).
@@ -189,6 +190,34 @@ export async function enviarPost(sock, jid, { texto, imagem }) {
   if (imagem && jid.endsWith('@newsletter')) return enviarImagemCanal(sock, jid, imagem, texto);
   if (imagem) return sock.sendMessage(jid, { image: imagem, caption: texto });
   return sock.sendMessage(jid, { text: texto });
+}
+
+/**
+ * Link com prévia (título, descrição e miniatura), montada a partir das
+ * tags og: da página. Se a página não responder, manda o link sem prévia.
+ */
+export async function enviarLink(sock, jid, url) {
+  let linkPreview = null;
+  try {
+    const html = await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } })).text();
+    const og = (k) => {
+      const m = html.match(new RegExp(`<meta[^>]+property=["']og:${k}["'][^>]+content=["']([^"']*)["']`, 'i'))
+        || html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:${k}["']`, 'i'));
+      return m ? m[1].replace(/&amp;/g, '&').replace(/&#039;|&#39;/g, "'").replace(/&quot;/g, '"') : '';
+    };
+    const title = og('title');
+    if (title) {
+      linkPreview = { 'canonical-url': url, 'matched-text': url, title, description: og('description') };
+      const img = og('image');
+      if (img) {
+        const buf = Buffer.from(await (await fetch(img)).arrayBuffer());
+        linkPreview.jpegThumbnail = await sharp(buf).resize(300, 300, { fit: 'cover' }).jpeg({ quality: 80 }).toBuffer();
+      }
+    }
+  } catch (e) {
+    console.log(`   ⚠️ prévia do link falhou: ${e.message}`);
+  }
+  return sock.sendMessage(jid, linkPreview ? { text: url, linkPreview } : { text: url });
 }
 
 function tipoImagem(buf) {
