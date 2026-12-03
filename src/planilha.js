@@ -59,6 +59,10 @@ export class Planilha {
     const [ofertas, grupos, config, modelos, log, disponiveis = [], enquetes = [], cupons = []] = res.data.valueRanges.map((v) => v.values || []);
     const termometro = await carregarTermometro(this.sheets);
     const lidas = lerOfertas(ofertas);
+    // Guarda qual oferta estava em cada linha: se alguém mover linhas durante a rodada,
+    // a escrita vai para a linha certa (e não para a oferta que ficou no lugar).
+    this._colunas = lidas.colunas;
+    this._idLinha = new Map(lidas.ofertas.map((o) => [o.linha, `${o.produto}|${o.link}`]));
     for (const o of lidas.ofertas) o.notaTema = notaTermometro(o.produto, termometro);
     return {
       ...lidas,
@@ -77,6 +81,8 @@ export class Planilha {
 
   async escreverCelulas(atualizacoes) {
     if (!atualizacoes.length) return;
+    atualizacoes = await this.conferirLinhas(atualizacoes);
+    if (!atualizacoes.length) return;
     await this.sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: this.id,
       requestBody: {
@@ -84,6 +90,33 @@ export class Planilha {
         data: atualizacoes.map(({ range, valor }) => ({ range, values: [[valor]] })),
       },
     });
+  }
+
+  /** Ajusta escritas na aba Ofertas para a linha onde a oferta está agora. */
+  async conferirLinhas(atualizacoes) {
+    const cp = this._colunas?.produto, cl = this._colunas?.link;
+    const deOfertas = atualizacoes.filter((a) => /^Ofertas![A-Z]+\d+$/.test(a.range));
+    if (!deOfertas.length || !cp || !cl || !this._idLinha) return atualizacoes;
+    const res = await this.sheets.spreadsheets.values.batchGet({ spreadsheetId: this.id, ranges: [`Ofertas!${cp}1:${cp}`, `Ofertas!${cl}1:${cl}`] });
+    const [prod = [], link = []] = res.data.valueRanges.map((v) => v.values || []);
+    const idAgora = (n) => `${String(prod[n - 1]?.[0] ?? '').trim()}|${String(link[n - 1]?.[0] ?? '').trim()}`;
+    const saida = [];
+    for (const a of atualizacoes) {
+      const m = a.range.match(/^Ofertas!([A-Z]+)(\d+)$/);
+      if (!m) { saida.push(a); continue; }
+      const linha = Number(m[2]);
+      const id = this._idLinha.get(linha);
+      if (!id || idAgora(linha) === id) { saida.push(a); continue; }
+      let achou = 0;
+      for (let n = 2; n <= Math.max(prod.length, link.length); n++) if (idAgora(n) === id) { achou = n; break; }
+      if (achou) {
+        console.log(`   ↕️ oferta mudou da linha ${linha} para ${achou}: escrevendo na linha certa`);
+        saida.push({ ...a, range: `Ofertas!${m[1]}${achou}` });
+      } else {
+        console.log(`   ⚠️ oferta da linha ${linha} não foi achada na planilha: escrita ${a.range} ignorada`);
+      }
+    }
+    return saida;
   }
 
   /** Guarda a lista de grupos/comunidades que o número participa (pro painel mostrar). */
@@ -216,6 +249,8 @@ export function lerOfertas(linhas) {
       ultimoEnvio: col('ultimoEnvio'),
       qtdEnvios: col('qtdEnvios'),
       conferencia: col('conferencia'),
+      produto: col('produto'),
+      link: col('link'),
     },
   };
 }
