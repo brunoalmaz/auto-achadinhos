@@ -551,42 +551,52 @@ async function modoEditarEnquete(planilha, dados) {
 
 // Mensagem avulsa (imagem + texto) só para os GRUPOS ativos; canais ficam de fora.
 async function modoAvulso(planilha, dados) {
-  await enviarAvulso(planilha, dados, { texto: process.env.AVULSO_TEXTO || '', imagemUrl: process.env.AVULSO_IMAGEM || '', rotulo: 'Mensagem avulsa' });
+  await enviarAvulso(planilha, dados, {
+    texto: process.env.AVULSO_TEXTO || '', imagemUrl: process.env.AVULSO_IMAGEM || '', link: process.env.AVULSO_LINK || '',
+    destino: process.env.AVULSO_DESTINO || '', rotulo: 'Mensagem avulsa',
+  });
 }
 
-// Fechamento do dia: depois da última rodada, manda a imagem + link da aba Config só nos grupos (uma vez por dia).
+// Fechamento do dia: depois da última rodada, manda imagem + texto e, em seguida, o link do canal, só nos grupos (uma vez por dia).
 async function fechamentoDoDia(planilha, dados, agora) {
   const { config } = dados;
-  if (!config.fechamentoImagem && !config.fechamentoTexto) return;
+  if (!config.fechamentoImagem && !config.fechamentoTexto && !config.fechamentoLink) return;
   if (!config.dias.includes(agora.diaSemana)) return;
   const ultimaHora = config.fimPorDia?.[agora.diaSemana] != null ? config.fimPorDia[agora.diaSemana] - 1 : config.horaFim;
   if (agora.hora < ultimaHora) return;
   if (dados.log.some((l) => l.produto === 'Fechamento do dia' && l.resultado === 'OK' && l.dataHora.includes(agora.hojeTexto))) return;
   console.log('Fechamento do dia: enviando imagem + link nos grupos.');
-  await enviarAvulso(planilha, dados, { texto: config.fechamentoTexto, imagemUrl: config.fechamentoImagem, rotulo: 'Fechamento do dia' });
+  await enviarAvulso(planilha, dados, { texto: config.fechamentoTexto, imagemUrl: config.fechamentoImagem, link: config.fechamentoLink, rotulo: 'Fechamento do dia' });
 }
 
-async function enviarAvulso(planilha, dados, { texto, imagemUrl, rotulo }) {
+// 1ª mensagem: imagem com o texto. 2ª mensagem: só o link (o WhatsApp mostra o cartão do canal).
+// Sem "destino": vai para os grupos ativos (canais ficam de fora). Com "destino" (link de canal): só para ele, para teste.
+async function enviarAvulso(planilha, dados, { texto, imagemUrl, link, destino, rotulo }) {
   const imagem = imagemUrl ? await planilha.baixarImagem(imagemUrl) : null;
-  const grupos = dados.grupos.filter((g) => g.ativo && g.jid && g.jid.endsWith('@g.us'));
-  console.log(`Mensagem avulsa para ${grupos.length} grupo(s).`);
   const { sock } = await conectar();
+  let alvos = dados.grupos.filter((g) => g.ativo && g.jid && g.jid.endsWith('@g.us'));
+  if (destino) {
+    const meta = await sock.newsletterMetadata('invite', destino.split('/').pop());
+    alvos = [{ nome: 'TESTE', jid: meta.id }];
+  }
+  console.log(`Mensagem avulsa para ${alvos.length} destino(s).`);
   const log = [];
   try {
-    for (const [j, g] of grupos.entries()) {
+    for (const [j, g] of alvos.entries()) {
       if (j > 0) await esperar(aleatorioEntre(dados.config.pausaDestinoMinSeg, dados.config.pausaDestinoMaxSeg) * 1000);
       try {
-        await enviarPost(sock, g.jid, { texto, imagem });
-        log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'OK', 'avulsa']);
+        if (imagem || texto) await enviarPost(sock, g.jid, { texto, imagem });
+        if (link) { await esperar(2000); await enviarPost(sock, g.jid, { texto: link }); }
+        if (!destino) log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'OK', 'avulsa']);
         console.log(`   ✅ ${g.nome}`);
       } catch (e) {
-        log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'ERRO', e.message]);
+        if (!destino) log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'ERRO', e.message]);
         console.log(`   ❌ ${g.nome}: ${e.message}`);
       }
     }
   } finally {
     await desconectar(sock);
-    await planilha.anexarLog(log).catch(() => {});
+    if (log.length) await planilha.anexarLog(log).catch(() => {});
   }
 }
 
