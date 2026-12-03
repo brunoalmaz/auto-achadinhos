@@ -251,6 +251,14 @@ async function modoEnvio(planilha, dados, agora) {
         }
       }
       const precoPlanilha = valorBR(oferta.precoPor);
+      // Diferença grande demais entre loja e planilha: leitura suspeita. Não manda
+      // preço errado; anota para conferir e passa para a próxima oferta.
+      if (!DRY_RUN && loja?.preco && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.35) {
+        console.log(`   ⚠️ Linha ${oferta.linha}: preço suspeito (planilha ${oferta.precoPor}, loja ${formatarBR(loja.preco)}), não enviada`);
+        anotar(oferta, `preço suspeito: planilha ${oferta.precoPor}, loja ${formatarBR(loja.preco)}, conferir (${quando})`);
+        log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', `preço suspeito (loja ${formatarBR(loja.preco)})`]);
+        continue;
+      }
       if (loja?.preco && precoPlanilha && Math.abs(loja.preco - precoPlanilha) / precoPlanilha > 0.02) {
         const novo = formatarBR(loja.preco);
         console.log(`   💲 Linha ${oferta.linha}: preço atualizado ${oferta.precoPor} -> ${novo}`);
