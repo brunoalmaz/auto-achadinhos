@@ -11,7 +11,7 @@ import { enviadasUltimaHora, enviadasHoje, quantidadeDaRodada, escolherOfertas, 
 import { montarMensagem, sortearModelo } from './mensagem.js';
 import { gerarArte, fotoBoa, precoNaLoja } from './arte.js';
 import { importarAchadinhos } from './importarCupons.js';
-import { conectar, desconectar, localizarGrupos, lerCanais, enviarPost, enviarEnquete, SemSessaoError, DeslogadoError } from './whatsapp.js';
+import { conectar, desconectar, localizarGrupos, lerCanais, enviarPost, enviarLink, enviarEnquete, SemSessaoError, DeslogadoError } from './whatsapp.js';
 import { publicarStatus } from './status.js';
 import { rodarHoraDoCupom } from './cupom.js';
 
@@ -586,7 +586,7 @@ async function enviarAvulso(planilha, dados, { texto, imagemUrl, link, destino, 
       if (j > 0) await esperar(aleatorioEntre(dados.config.pausaDestinoMinSeg, dados.config.pausaDestinoMaxSeg) * 1000);
       try {
         if (imagem || texto) await enviarPost(sock, g.jid, { texto, imagem });
-        if (link) { await esperar(2000); await enviarPost(sock, g.jid, { texto: link }); }
+        if (link) { await esperar(2000); await enviarLink(sock, g.jid, link); }
         if (!destino) log.push([agoraSP().dataHoraSegTexto, '', rotulo, g.nome, 'OK', 'avulsa']);
         console.log(`   ✅ ${g.nome}`);
       } catch (e) {
