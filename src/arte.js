@@ -171,6 +171,14 @@ export async function precoNaLoja(link, seguiu = false) {
       const dec = html.split('\\u00' + '2F').join('/').split('\\u00' + '2f').join('/').split('\\/').join('/');
       const ini = Math.max(0, dec.search(/card-featured|featured/i));
       const re = /https:\/\/(?:www|produto)\.mercadolivre\.com\.br\/[^"'\s<>\\]*?(?:\/p\/MLB\d+|MLB-?\d+)[^"'\s<>\\]*/i;
+      // O perfil já traz o preço do produto em destaque (atual e riscado).
+      const card = dec.slice(ini, ini + 8000);
+      const atual = Number(card.match(/"current_price"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/)?.[1] || 0);
+      const antes = Number(card.match(/"previous_price"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/)?.[1] || 0);
+      if (atual > 0) {
+        console.log(`   🔗 perfil do Mercado Livre: R$ ${atual}${antes ? ` (riscado R$ ${antes})` : ''}`);
+        return { preco: atual, esgotado: false, de: antes > atual ? antes : 0 };
+      }
       const m = dec.slice(ini).match(re) || dec.match(re);
       console.log(`   🔗 perfil do Mercado Livre -> ${m ? m[0].split('?')[0] : 'produto não achado'}`);
       return m ? precoNaLoja(m[0].replace(/&amp;/g, '&'), true) : null;
