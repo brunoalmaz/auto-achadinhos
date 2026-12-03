@@ -158,13 +158,23 @@ export function pareceChamada(nome) {
  * Lê preço e disponibilidade na página da loja.
  * Volta { preco, esgotado } ou null se a loja bloqueou / não deu pra ler.
  */
-export async function precoNaLoja(link) {
+export async function precoNaLoja(link, seguiu = false) {
   if (!link) return null;
   try {
     const r = await fetch(link, { redirect: 'follow', headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' } });
     if (r.status === 404 || r.status === 410) return { preco: 0, esgotado: true };
     const html = await r.text();
     if (/captcha|robot check|api-services-support@amazon/i.test(html)) return null;
+    // Link de afiliado do Mercado Livre abre o perfil do Gus com o produto em destaque:
+    // segue para a página do produto e lê o preço lá.
+    if (!seguiu && /mercadolivre\.com\.br\/social\//i.test(r.url || '')) {
+      const dec = html.split('\\u00' + '2F').join('/').split('\\u00' + '2f').join('/').split('\\/').join('/');
+      const ini = Math.max(0, dec.search(/card-featured|featured/i));
+      const re = /https:\/\/(?:www|produto)\.mercadolivre\.com\.br\/[^"'\s<>\\]*?(?:\/p\/MLB\d+|MLB-?\d+)[^"'\s<>\\]*/i;
+      const m = dec.slice(ini).match(re) || dec.match(re);
+      console.log(`   🔗 perfil do Mercado Livre -> ${m ? m[0].split('?')[0] : 'produto não achado'}`);
+      return m ? precoNaLoja(m[0].replace(/&amp;/g, '&'), true) : null;
+    }
     // Só conta como esgotado quando a loja marca oficialmente (a palavra solta aparece no código de qualquer página).
     const esgotado = /schema\.org\/(OutOfStock|SoldOut|Discontinued)|"availability"\s*:\s*"[^"]*(OutOfStock|SoldOut)|publica[çc][aã]o pausada|id="outOfStock"/i.test(html);
     // Lê "1.299,90", "1299.90" e "1.299" do jeito certo.
