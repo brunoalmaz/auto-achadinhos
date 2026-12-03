@@ -21,7 +21,7 @@ on:
         required: false
 
 concurrency:
-  group: whatsapp
+  group: whatsapp-avulso
   cancel-in-progress: false
 
 jobs:
