@@ -326,13 +326,7 @@ async function modoEnvio(planilha, dados, agora) {
         }
         try {
           if (!DRY_RUN) {
-            try {
-              await enviarPost(sock, g.jid, { texto, imagem });
-            } catch (e) {
-              if (!/connection (closed|lost|terminated)/i.test(e.message)) throw e;
-              await reconectar(); // caiu no meio: reconecta e tenta de novo uma vez
-              await enviarPost(sock, g.jid, { texto, imagem });
-            }
+            await enviarPost(sock, g.jid, { texto, imagem }); // a nova tentativa (uma só) fica dentro do enviarPost
           }
           okCount++;
           const det = [oferta.repost ? 'repost' : 'nova', conferencia, avisoImagem].filter(Boolean).join('; ');
@@ -462,7 +456,7 @@ async function achadinhosDoDia(sock, planilha, dados) {
 }
 
 async function mandarEnquete(sock, planilha, dados, enquete, destinosTeste = null) {
-  const destinos = (destinosTeste || dados.grupos.filter((g) => g.ativo && g.jid));
+  const destinos = (destinosTeste || dados.grupos.filter((g, i, a) => g.ativo && g.jid && a.findIndex((x) => x.jid === g.jid) === i));
   console.log(`\n📊 Enquete: ${enquete.pergunta} -> ${destinos.length} destino(s)`);
   const log = [];
   let ok = 0;
@@ -585,7 +579,7 @@ async function fechamentoDoDia(planilha, dados, agora) {
 async function enviarAvulso(planilha, dados, { texto, imagemUrl, link, destino, rotulo }) {
   const imagem = imagemUrl ? await planilha.baixarImagem(imagemUrl) : null;
   const { sock } = await conectar();
-  let alvos = dados.grupos.filter((g) => g.ativo && g.jid && g.jid.endsWith('@g.us'));
+  let alvos = dados.grupos.filter((g, i, a) => g.ativo && g.jid && a.findIndex((x) => x.jid === g.jid) === i && g.tipo !== 'CANAL' && g.jid.endsWith('@g.us'));
   if (destino && /whatsapp\.com\/channel\//i.test(destino)) {
     const meta = await sock.newsletterMetadata('invite', destino.split('/').pop());
     alvos = [{ nome: 'TESTE', jid: meta.id }];
