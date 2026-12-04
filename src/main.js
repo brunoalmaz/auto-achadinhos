@@ -589,9 +589,13 @@ async function enviarAvulso(planilha, dados, { texto, imagemUrl, link, destino, 
   const imagem = imagemUrl ? await planilha.baixarImagem(imagemUrl) : null;
   const { sock } = await conectar();
   let alvos = dados.grupos.filter((g) => g.ativo && g.jid && g.jid.endsWith('@g.us'));
-  if (destino) {
+  if (destino && /whatsapp\.com\/channel\//i.test(destino)) {
     const meta = await sock.newsletterMetadata('invite', destino.split('/').pop());
     alvos = [{ nome: 'TESTE', jid: meta.id }];
+  } else if (destino) {
+    // Nomes da aba Grupos separados por vírgula (grupos ou canal), para reenviar só onde faltou.
+    const nomes = destino.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    alvos = dados.grupos.filter((g) => g.jid && nomes.includes(String(g.nome).trim().toLowerCase()));
   }
   console.log(`Mensagem avulsa para ${alvos.length} destino(s).`);
   const log = [];
