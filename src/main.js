@@ -286,22 +286,15 @@ async function modoEnvio(planilha, dados, agora) {
       const texto = montarMensagem(sortearModelo(dados.modelos), oferta);
       let imagem = null;
       let avisoImagem = '';
-      // 1º: a imagem do Drive/planilha, do jeito que está (sem editar).
+      // Só a imagem do Drive na coluna K (feita no Canva e conferida pelo humano). O bot não cria arte.
       if (oferta.imagem) {
         try { imagem = await planilha.baixarImagem(oferta.imagem); avisoImagem = 'imagem da planilha'; } catch (e) { avisoImagem = `imagem da planilha falhou (${e.message})`; }
       }
-      // 2º: sem imagem na planilha, monta a arte com a foto da loja.
-      if (!imagem) {
-        try {
-          const foto = await fotoBoa(oferta.link, oferta.produto);
-          if (foto) imagem = await gerarArte({ foto });
-        } catch (e) { console.log(`   ⚠️ arte: ${e.message}`); }
-      }
       if (!imagem && !DRY_RUN) {
-        // sem foto boa: não lança; sinaliza na planilha pra alguém colocar a imagem
-        console.log(`   ⚠️ Linha ${oferta.linha}: sem foto de fundo branco — marcada ATENÇÃO`);
-        log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem foto']);
-        anotar(oferta, `sem imagem em ${quando}`); // não muda o status: a oferta continua na planilha
+        // sem imagem do Drive: não lança; passa para a próxima oferta
+        console.log(`   ⚠️ Linha ${oferta.linha}: sem imagem do Drive na coluna K — pulada`);
+        log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem imagem do Drive']);
+        anotar(oferta, `sem imagem do Drive em ${quando}`); // não muda o status: a oferta continua na planilha
         continue; // vaga continua aberta: a próxima oferta sai neste horário
       }
       const { destinos, desconhecidos } = resolverDestinos(oferta.destino, dados.grupos);
