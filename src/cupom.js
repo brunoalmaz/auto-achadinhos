@@ -132,7 +132,7 @@ export async function rodarHoraDoCupom(sock, planilha, dados) {
     }
     const texto = montarCupom(fila, i);
     const imagem = await imagemCupom();
-    const destinos = dados.grupos.filter((g) => g.ativo && g.jid);
+    const destinos = dados.grupos.filter((g, i, a) => g.ativo && g.jid && a.findIndex((x) => x.jid === g.jid) === i);
     console.log(`\n🎟️ Hora do cupom ${h}: ${fila.length} oferta(s) -> ${destinos.length} destino(s)`);
     const log = [marca];
     let ok = 0;
