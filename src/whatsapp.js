@@ -322,17 +322,49 @@ async function trocarConexao(sock) {
   velho._substituto = novo;
   return novo;
 }
+// Confirmação do WhatsApp: o servidor responde cada mensagem com um "ack".
+// Sem esse ack (ou com erro nele) a mensagem não foi entregue, mesmo sem erro no envio.
+function ouvirAcks(s) {
+  if (!s?.ws || s._acks) return;
+  s._acks = new Map();
+  s._espera = new Map();
+  s.ws.on('CB:ack,class:message', (n) => {
+    const a = n?.attrs || {};
+    if (!a.id) return;
+    s._acks.set(a.id, a);
+    s._espera.get(a.id)?.(a);
+  });
+}
+function esperarAck(s, id, ms = 20000) {
+  if (!s?._acks || !id) return Promise.resolve({ semControle: true });
+  if (s._acks.has(id)) return Promise.resolve(s._acks.get(id));
+  return new Promise((res) => {
+    const t = setTimeout(() => { s._espera.delete(id); res(null); }, ms);
+    s._espera.set(id, (a) => { clearTimeout(t); s._espera.delete(id); res(a); });
+  });
+}
+async function enviarConfirmado(s, fn) {
+  ouvirAcks(s);
+  const r = await fn(s);
+  const id = r?.key?.id;
+  const ack = await esperarAck(s, id);
+  if (ack === null) throw new Error('WhatsApp não confirmou o recebimento (sem ack)');
+  if (ack.error) throw new Error(`WhatsApp recusou a mensagem (erro ${ack.error})`);
+  return r;
+}
 async function comReconexao(sock, fn) {
   let s = atual(sock);
   if (s?.ws && s.ws.isOpen === false) {
     try { s = await trocarConexao(sock); } catch (e) { console.log(`   ⚠️ reconexão: ${e.message}`); }
   }
   try {
-    return await fn(s);
+    return await enviarConfirmado(s, fn);
   } catch (e) {
-    if (!/connection (closed|lost|terminated)/i.test(e.message || '')) throw e;
+    // Conexão caiu, ou o WhatsApp recusou/não confirmou: reconecta e manda de novo uma vez.
+    if (!/connection (closed|lost|terminated)|recusou|não confirmou/i.test(e.message || '')) throw e;
+    console.log(`   ⚠️ ${e.message}: reconectando e mandando de novo`);
     s = await trocarConexao(sock);
-    return fn(s);
+    return enviarConfirmado(s, fn);
   }
 }
 export function enviarPost(sock, jid, conteudo) { return comReconexao(sock, (s) => _enviarPost(s, jid, conteudo)); }
