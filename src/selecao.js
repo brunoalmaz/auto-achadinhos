@@ -87,7 +87,9 @@ export function escolherOfertas(ofertas, { n, agora, config, hoje, aleatorio }) 
 
 /** Resolve a coluna Destino em grupos da aba Grupos. */
 export function resolverDestinos(destinoTexto, grupos) {
-  const ativos = grupos.filter((g) => g.ativo);
+  // Um destino por ID: se duas linhas tiverem o mesmo ID, manda só uma vez.
+  const vistos = new Set();
+  const ativos = grupos.filter((g) => g.ativo && (!g.jid || (!vistos.has(g.jid) && vistos.add(g.jid))));
   const t = String(destinoTexto || '').trim();
   if (!t || t.toUpperCase() === 'TODOS') return { destinos: ativos, desconhecidos: [] };
   const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
