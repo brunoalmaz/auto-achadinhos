@@ -148,8 +148,9 @@ export async function rodarHoraDoCupom(sock, planilha, dados) {
         console.log(`   ❌ ${g.nome}: ${e.message}`);
       }
     }
-    await planilha.anexarLog(log);
+    // Marca antes de gravar: se o Log falhar, o mesmo cupom não sai de novo a cada minuto.
     dados.log.push({ dataHora: marca[0], produto: marca[2], resultado: 'CUPOM', linha: 0 });
+    try { await planilha.anexarLog(log); } catch (e) { console.log(`   ⚠️ log do cupom: ${e.message}`); }
     if (ok) {
       const quando = agoraSP().dataHoraTexto;
       await planilha.escreverCelulas(fila.flatMap((c) => [
