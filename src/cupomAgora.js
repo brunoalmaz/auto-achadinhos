@@ -20,7 +20,7 @@ try {
   if (codigo) {
     const m = await sock.newsletterMetadata('invite', codigo);
     destinos = [{ nome: m?.thread_metadata?.name?.text || 'teste', jid: m.id }];
-  } else destinos = dados.grupos.filter((g) => g.ativo && g.jid);
+  } else destinos = dados.grupos.filter((g, i, a) => g.ativo && g.jid && a.findIndex((x) => x.jid === g.jid) === i);
   for (const g of destinos) {
     await enviarPost(sock, g.jid, { texto, imagem });
     console.log(`✅ ${g.nome}`);
