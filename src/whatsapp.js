@@ -360,8 +360,9 @@ async function comReconexao(sock, fn) {
   try {
     return await enviarConfirmado(s, fn);
   } catch (e) {
-    // Conexão caiu, ou o WhatsApp recusou/não confirmou: reconecta e manda de novo uma vez.
-    if (!/connection (closed|lost|terminated)|recusou|não confirmou/i.test(e.message || '')) throw e;
+    // Só manda de novo se a conexão caiu ou o WhatsApp recusou (a mensagem não saiu).
+    // Sem confirmação (ack atrasado) NÃO reenvia: a mensagem pode já ter chegado e duplicaria.
+    if (!/connection (closed|lost|terminated)|recusou/i.test(e.message || '')) throw e;
     console.log(`   ⚠️ ${e.message}: reconectando e mandando de novo`);
     s = await trocarConexao(sock);
     return enviarConfirmado(s, fn);
