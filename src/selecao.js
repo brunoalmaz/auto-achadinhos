@@ -39,7 +39,7 @@ const semEstoque = (o) => (/sem estoque/i.test(o.conferencia || '') ? 1 : 0);
 export function filaNovas(ofertas) {
   return ofertas
     // "ATENÇÃO" com imagem na planilha também sai (a imagem da planilha é usada como está)
-    .filter((o) => o.ativo && (o.status === 'FILA' || o.status === '' || (/^ATEN/i.test(o.status) && o.imagem)))
+    .filter((o) => o.ativo && /(drive|docs)\.google\.com\/.*(\/d\/|[?&]id=)[\w-]{10,}/.test(String(o.imagem || '')) && (o.status === 'FILA' || o.status === '' || (/^ATEN/i.test(o.status) && o.imagem)))
     .sort((a, b) => a.linha - b.linha); // linha a linha, de cima para baixo
 }
 
