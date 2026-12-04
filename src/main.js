@@ -294,7 +294,6 @@ async function modoEnvio(planilha, dados, agora) {
         // sem imagem do Drive: não lança; passa para a próxima oferta
         console.log(`   ⚠️ Linha ${oferta.linha}: sem imagem do Drive na coluna K — pulada`);
         log.push([momentoPulo(), oferta.linha, oferta.produto, '', 'PULADA', 'sem imagem do Drive']);
-        anotar(oferta, `sem imagem do Drive em ${quando}`); // não muda o status: a oferta continua na planilha
         continue; // vaga continua aberta: a próxima oferta sai neste horário
       }
       const { destinos, desconhecidos } = resolverDestinos(oferta.destino, dados.grupos);
