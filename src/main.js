@@ -292,7 +292,7 @@ async function modoEnvio(planilha, dados, agora) {
       let imagem = null;
       let avisoImagem = '';
       // Só a imagem do Drive na coluna K (feita no Canva e conferida pelo humano). O bot não cria arte.
-      if (oferta.imagem) {
+      if (/(drive|docs)\.google\.com/.test(String(oferta.imagem || ''))) {
         try { imagem = await planilha.baixarImagem(oferta.imagem); avisoImagem = 'imagem da planilha'; } catch (e) { avisoImagem = `imagem da planilha falhou (${e.message})`; }
       }
       if (!imagem && !DRY_RUN) {
