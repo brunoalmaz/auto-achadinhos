@@ -53,8 +53,13 @@ async function sincronizarGrupos(sock, planilha, grupos, dados) {
   await planilha.gravarDisponiveis(disponiveis, agoraSP().dataHoraTexto);
   if (dados) dados.disponiveis = disponiveis;
   const escrita = [];
+  // Só preenche quem está sem ID. Nunca troca ID já gravado, nunca mexe em CANAL
+  // e nunca repete um ID que outra linha já usa (evita post duplicado e canal sem envio).
+  const usados = new Set(achados.map((g) => g.jid).filter(Boolean));
   for (const g of achados) {
-    if (g.jidEncontrado && g.jidEncontrado !== g.jid) {
+    if (g.tipo === 'CANAL' || g.jid) continue;
+    if (g.jidEncontrado && !usados.has(g.jidEncontrado)) {
+      usados.add(g.jidEncontrado);
       escrita.push({ range: `Grupos!C${g.linha}`, valor: g.jidEncontrado });
       g.jid = g.jidEncontrado;
     }
