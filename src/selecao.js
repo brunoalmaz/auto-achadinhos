@@ -69,20 +69,10 @@ export function sortearComPeso(lista, n, aleatorio = Math.random) {
     .map((x) => x.o);
 }
 
-/** Novas primeiro (ALTA furando a fila); se faltar, completa com repostagens. */
-export function escolherOfertas(ofertas, { n, agora, config, hoje, aleatorio }) {
+/** Só ofertas novas, na ordem da planilha. O bot não repete ofertas já enviadas. */
+export function escolherOfertas(ofertas, { n }) {
   if (n <= 0) return [];
-  const novas = filaNovas(ofertas).slice(0, n).map((o) => ({ ...o, repost: false }));
-  const faltam = n - novas.length;
-  if (faltam <= 0) return novas;
-  const candidatos = repostaveis(ofertas, {
-    agora,
-    repostHoras: config.repostHoras,
-    repostValidadeDias: config.repostValidadeDias,
-    hoje,
-  });
-  const repost = sortearComPeso(candidatos, faltam, aleatorio).map((o) => ({ ...o, repost: true }));
-  return [...novas, ...repost];
+  return filaNovas(ofertas).slice(0, n).map((o) => ({ ...o, repost: false }));
 }
 
 /** Resolve a coluna Destino em grupos da aba Grupos. */
