@@ -158,55 +158,76 @@ export function pareceChamada(nome) {
  * Lê preço e disponibilidade na página da loja.
  * Volta { preco, esgotado } ou null se a loja bloqueou / não deu pra ler.
  */
+const UAS = [
+  UA,
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+];
+
+/**
+ * Preço atual e riscado do produto, direto da página do link.
+ * Tenta até 3 vezes (navegadores diferentes, com pausa) antes de desistir,
+ * e na Amazon usa a página limpa do produto (/dp/ASIN) quando o link tem rastreio.
+ */
 export async function precoNaLoja(link, seguiu = false) {
   if (!link) return null;
-  try {
-    const r = await fetch(link, { redirect: 'follow', headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9' } });
-    if (r.status === 404 || r.status === 410) return { preco: 0, esgotado: true };
-    const html = await r.text();
-    if (/captcha|robot check|api-services-support@amazon/i.test(html)) return null;
-    // Link de afiliado do Mercado Livre abre o perfil do Gus com o produto em destaque:
-    // segue para a página do produto e lê o preço lá.
-    if (!seguiu && /mercadolivre\.com\.br\/social\//i.test(r.url || '')) {
-      const dec = html.split('\\u00' + '2F').join('/').split('\\u00' + '2f').join('/').split('\\/').join('/');
-      const ini = Math.max(0, dec.search(/card-featured|featured/i));
-      const re = /https:\/\/(?:www|produto)\.mercadolivre\.com\.br\/[^"'\s<>\\]*?(?:\/p\/MLB\d+|MLB-?\d+)[^"'\s<>\\]*/i;
-      // O perfil já traz o preço do produto em destaque (atual e riscado).
-      const card = dec.slice(ini, ini + 8000);
-      const atual = Number(card.match(/"current_price"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/)?.[1] || 0);
-      const antes = Number(card.match(/"previous_price"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/)?.[1] || 0);
-      if (atual > 0) {
-        console.log(`   🔗 perfil do Mercado Livre: R$ ${atual}${antes ? ` (riscado R$ ${antes})` : ''}`);
-        return { preco: atual, esgotado: false, de: antes > atual ? antes : 0 };
-      }
-      const m = dec.slice(ini).match(re) || dec.match(re);
-      console.log(`   🔗 perfil do Mercado Livre -> ${m ? m[0].split('?')[0] : 'produto não achado'}`);
-      return m ? precoNaLoja(m[0].replace(/&amp;/g, '&'), true) : null;
-    }
-    // Só conta como esgotado quando a loja marca oficialmente (a palavra solta aparece no código de qualquer página).
-    const esgotado = /schema\.org\/(OutOfStock|SoldOut|Discontinued)|"availability"\s*:\s*"[^"]*(OutOfStock|SoldOut)|publica[çc][aã]o pausada|id="outOfStock"/i.test(html);
-    // Lê "1.299,90", "1299.90" e "1.299" do jeito certo.
-    const num = (v) => {
-      const t = String(v || '').replace(/[^\d.,]/g, '');
-      if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.')) || 0;
-      if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, '')) || 0;
-      return Number(t) || 0;
-    };
-    // Amazon: só o preço da caixa de compra ("priceToPay"). Outros números da página
-    // (outros vendedores, acessórios, parcelas) já fizeram o preço sair errado.
-    const amz = html.match(/priceToPay[\s\S]{0,800}?a-price-whole">([\d.]+)[\s\S]{0,300}?a-price-fraction">(\d{2})/);
-    const ehAmazon = /amazon\.com/i.test(r.url || link);
-    const preco = ehAmazon
-      ? (amz ? num(`${amz[1]},${amz[2]}`) : 0)
-      : (num(html.match(/itemprop="price"\s+content="(\d+(?:\.\d+)?)"/)?.[1] || 0)
-        || num(html.match(/"offers"[^}]*?"price"\s*:\s*"?([\d.,]+)"?/)?.[1] || 0));
-    if (!preco && !esgotado) return null;
-    // Preço riscado que a própria loja mostra (Mercado Livre e Amazon).
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    if (tentativa) await new Promise((r) => setTimeout(r, 2500 * tentativa));
+    const r = await lerPrecoUmaVez(link, seguiu, UAS[tentativa % UAS.length], tentativa).catch(() => null);
+    if (r) return r;
+  }
+  return null;
+}
+
+const numBR = (v) => {
+  const t = String(v || '').replace(/[^\d.,]/g, '');
+  if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.')) || 0;
+  if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, '')) || 0;
+  return Number(t) || 0;
+};
+
+async function baixarPagina(url, ua) {
+  const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': ua, 'Accept-Language': 'pt-BR,pt;q=0.9', Accept: 'text/html,application/xhtml+xml' } });
+  return { r, html: await r.text() };
+}
+
+async function lerPrecoUmaVez(link, seguiu, ua, tentativa) {
+  let { r, html } = await baixarPagina(link, ua);
+  if (r.status === 404 || r.status === 410) return { preco: 0, esgotado: true };
+  // Amazon: a partir da 2ª tentativa, abre a página limpa do produto (sem rastreio de afiliado).
+  const asin = (r.url || '').match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i)?.[1];
+  if (asin && tentativa > 0) ({ r, html } = await baixarPagina(`https://www.amazon.com.br/dp/${asin}?th=1&psc=1`, ua));
+  if (/captcha|robot check|api-services-support@amazon|validateCaptcha/i.test(html)) return null;
+  // Link de afiliado do Mercado Livre abre o perfil com o produto em destaque.
+  if (!seguiu && /mercadolivre\.com\.br\/social\//i.test(r.url || '')) {
+    const dec = html.split('\\u00' + '2F').join('/').split('\\u00' + '2f').join('/').split('\\/').join('/');
+    const ini = Math.max(0, dec.search(/card-featured|featured/i));
+    const card = dec.slice(ini, ini + 8000);
+    const atual = Number(card.match(/"current_price"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/)?.[1] || 0);
+    const antes = Number(card.match(/"previous_price"\s*:\s*\{\s*"value"\s*:\s*([\d.]+)/)?.[1] || 0);
+    if (atual > 0) return { preco: atual, esgotado: false, de: antes > atual ? antes : 0 };
+    const re = /https:\/\/(?:www|produto)\.mercadolivre\.com\.br\/[^"'\s<>\\]*?(?:\/p\/MLB\d+|MLB-?\d+)[^"'\s<>\\]*/i;
+    const m = dec.slice(ini).match(re) || dec.match(re);
+    return m ? lerPrecoUmaVez(m[0].replace(/&amp;/g, '&'), true, ua, tentativa) : null;
+  }
+  const esgotado = /schema\.org\/(OutOfStock|SoldOut|Discontinued)|"availability"\s*:\s*"[^"]*(OutOfStock|SoldOut)|publica[çc][aã]o pausada|id="outOfStock"/i.test(html);
+  const ehAmazon = /amazon\.com/i.test(r.url || link);
+  let preco = 0, de = 0;
+  if (ehAmazon) {
+    // Só a caixa de compra principal (corePrice). Nada de outros vendedores/parcelas.
+    const core = html.match(/id="(?:corePriceDisplay_desktop_feature_div|corePrice_feature_div|corePrice_mobile_feature_div|apex_desktop)"[\s\S]{0,6000}/)?.[0] || '';
+    const amz = (core || html).match(/priceToPay[\s\S]{0,800}?a-price-whole">([\d.]+)[\s\S]{0,300}?a-price-fraction">(\d{2})/);
+    preco = amz ? numBR(`${amz[1]},${amz[2]}`) : numBR(core.match(/priceToPay[\s\S]{0,400}?a-offscreen">R\$\s*([\d.,]+)/)?.[1]);
+    de = numBR(core.match(/a-text-price[^"]*"[^>]*data-a-strike="true"[\s\S]{0,200}?a-offscreen">R\$\s*([\d.,]+)/)?.[1])
+      || numBR(core.match(/basisPrice[\s\S]{0,400}?a-offscreen">R\$\s*([\d.,]+)/)?.[1])
+      || numBR(html.match(/"basisPrice"[^}]*?"amount"\s*:\s*"?([\d.,]+)/)?.[1]);
+  } else {
+    preco = numBR(html.match(/itemprop="price"\s+content="(\d+(?:\.\d+)?)"/)?.[1])
+      || numBR(html.match(/"offers"[^}]*?"price"\s*:\s*"?([\d.,]+)"?/)?.[1]);
     const ml = html.match(/andes-money-amount--previous[\s\S]{0,600}?andes-money-amount__fraction[^>]*>([\d.]+)<\/span>(?:[\s\S]{0,250}?andes-money-amount__cents[^>]*>(\d{2})<)?/);
-    const de = num(html.match(/"original_price"\s*:\s*(\d+(?:\.\d+)?)/)?.[1] || 0)
-      || num(html.match(/data-a-strike="true"[^>]*>\s*<span class="a-offscreen">R\$\s*([\d.,]+)/)?.[1] || 0)
-      || num(html.match(/"basisPrice"[^}]*?"amount"\s*:\s*"?([\d.,]+)/)?.[1] || 0)
-      || (ml ? num(ml[1].replace(/\./g, '')) + (Number(ml[2] || 0) / 100) : 0);
-    return { preco, esgotado, de: de > preco ? de : 0 };
-  } catch { return null; }
+    de = numBR(html.match(/"original_price"\s*:\s*(\d+(?:\.\d+)?)/)?.[1])
+      || (ml ? numBR(ml[1].replace(/\./g, '')) + (Number(ml[2] || 0) / 100) : 0);
+  }
+  if (!preco && !esgotado) return null;
+  return { preco, esgotado, de: de > preco ? de : 0 };
 }
